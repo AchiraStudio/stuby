@@ -7,6 +7,8 @@
 //! 4. State machine violation (assert Done -> Saved rejected with 400 invalid_transition)
 //! 5. Peer profiles auto-init and boundary validation
 
+mod common;
+
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -52,11 +54,10 @@ fn build_req(
         .uri(uri)
         .header(header::CONTENT_TYPE, "application/json");
 
-    if let Some(r) = role {
-        builder = builder.header("X-User-Role", r);
-    }
+    // The role is never sent: the server derives it from the session's user.
+    let _ = role;
     if let Some(t) = token {
-        builder = builder.header(header::AUTHORIZATION, format!("Bearer {t}"));
+        builder = builder.header(header::COOKIE, common::cookie_for(t));
     }
 
     if let Some(b) = body {
@@ -73,7 +74,10 @@ async fn setup_test_app() -> (axum::Router, Db, uuid::Uuid) {
     let t = fresh_db().await;
     let owner = ensure_owner(t.app.clone()).await.expect("owner");
     let db = Db::connect(t.app.clone(), owner, 5).await.expect("db");
-    let sessions = SessionStore::connect(t.admin.clone()).await.expect("sessions");
+    let sessions = SessionStore::connect(t.admin.clone())
+        .await
+        .expect("sessions");
+    common::seed_sessions(t.admin.clone(), &sessions, owner).await;
     let auth = Auth::from_password("test-pass", false, 7, false).expect("auth");
     let state = ApiState {
         app: App::new(db.clone(), AppConfig::default()),
@@ -112,7 +116,11 @@ async fn test_unauthorized_opportunities_mutations() {
         ),
     )
     .await;
-    assert_eq!(anon_c_status, StatusCode::FORBIDDEN, "Anon create should be 403");
+    assert_eq!(
+        anon_c_status,
+        StatusCode::FORBIDDEN,
+        "Anon create should be 403"
+    );
     assert_eq!(anon_c_body["error"]["code"], "forbidden");
 
     // 2. Student POST /api/v1/opportunities -> 403 Forbidden
@@ -131,7 +139,11 @@ async fn test_unauthorized_opportunities_mutations() {
         ),
     )
     .await;
-    assert_eq!(s_c_status, StatusCode::FORBIDDEN, "Student create should be 403");
+    assert_eq!(
+        s_c_status,
+        StatusCode::FORBIDDEN,
+        "Student create should be 403"
+    );
     assert_eq!(s_c_body["error"]["code"], "forbidden");
 
     // 3. Admin creates a valid opportunity to test update/delete guards
@@ -168,7 +180,11 @@ async fn test_unauthorized_opportunities_mutations() {
         ),
     )
     .await;
-    assert_eq!(s_u_status, StatusCode::FORBIDDEN, "Student update should be 403");
+    assert_eq!(
+        s_u_status,
+        StatusCode::FORBIDDEN,
+        "Student update should be 403"
+    );
     assert_eq!(s_u_body["error"]["code"], "forbidden");
 
     // 5. Student DELETE /api/v1/opportunities/{id} -> 403 Forbidden
@@ -183,7 +199,11 @@ async fn test_unauthorized_opportunities_mutations() {
         ),
     )
     .await;
-    assert_eq!(s_d_status, StatusCode::FORBIDDEN, "Student delete should be 403");
+    assert_eq!(
+        s_d_status,
+        StatusCode::FORBIDDEN,
+        "Student delete should be 403"
+    );
     assert_eq!(s_d_body["error"]["code"], "forbidden");
 }
 
@@ -235,9 +255,13 @@ async fn test_tracking_creation_and_rls_failure() {
     // If the database enforces owner_isolation RLS without server-admin exception,
     // tr_status will be 500 instead of 201 Created!
     if tr_status == StatusCode::INTERNAL_SERVER_ERROR {
-        eprintln!("CONFIRMED BUG: Student tracking fails with 500 Internal Server Error due to RLS!");
+        eprintln!(
+            "CONFIRMED BUG: Student tracking fails with 500 Internal Server Error due to RLS!"
+        );
         assert!(
-            tr_body["error"]["message"].to_string().contains("row-level security"),
+            tr_body["error"]["message"]
+                .to_string()
+                .contains("row-level security"),
             "Expected RLS violation error message, got: {tr_body}"
         );
     } else {
@@ -271,9 +295,13 @@ async fn test_profiles_auto_init_and_rls_failure() {
     eprintln!("Body: {me_body}");
 
     if me_status == StatusCode::INTERNAL_SERVER_ERROR {
-        eprintln!("CONFIRMED BUG: Profiles auto-init fails with 500 Internal Server Error due to RLS!");
+        eprintln!(
+            "CONFIRMED BUG: Profiles auto-init fails with 500 Internal Server Error due to RLS!"
+        );
         assert!(
-            me_body["error"]["message"].to_string().contains("row-level security"),
+            me_body["error"]["message"]
+                .to_string()
+                .contains("row-level security"),
             "Expected RLS violation error message, got: {me_body}"
         );
     } else {
@@ -287,7 +315,7 @@ async fn test_profiles_auto_init_and_rls_failure() {
 
 #[tokio::test]
 async fn test_tracking_lifecycle_and_cross_tenant_tampering() {
-    let (app, _, owner) = setup_test_app().await;
+    let (app, _, _owner) = setup_test_app().await;
 
     // 1. Create opportunity as admin
     let (_, opp_res) = send_req(
@@ -309,7 +337,7 @@ async fn test_tracking_lifecycle_and_cross_tenant_tampering() {
     let opp_id = opp_res["opportunity"]["id"].as_i64().expect("opp id");
 
     // 2. Track using owner's UUID token (which matches app.user_id on Postgres connection)
-    let owner_token = owner.to_string();
+    let owner_token = "admin-user".to_owned();
     let (tr_status, tr_body) = send_req(
         &app,
         build_req(
@@ -325,7 +353,11 @@ async fn test_tracking_lifecycle_and_cross_tenant_tampering() {
     eprintln!("\n=== EMPIRICAL OBSERVATION: Owner-token Tracking ===");
     eprintln!("Owner Track Status: {tr_status}, Body: {tr_body}");
 
-    assert_eq!(tr_status, StatusCode::CREATED, "Tracking with matching owner UUID passes RLS");
+    assert_eq!(
+        tr_status,
+        StatusCode::CREATED,
+        "Tracking with matching owner UUID passes RLS"
+    );
     let track_id = tr_body["tracked"]["id"].as_i64().expect("track id");
 
     // 3. Test duplicate tracking (assert 409 Conflict already_tracked)

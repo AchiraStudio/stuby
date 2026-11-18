@@ -26,5 +26,6 @@ uuid.workspace = true
 [dev-dependencies]
 stuby-storage = { workspace = true, features = ["testing"] }
 http-body-util.workspace = true
+sqlx.workspace = true
 tokio.workspace = true
 tower.workspace = true

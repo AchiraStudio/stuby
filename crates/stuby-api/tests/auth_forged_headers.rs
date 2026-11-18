@@ -71,7 +71,12 @@ impl Harness {
     async fn send(&self, req: Request<Body>) -> (StatusCode, Value) {
         let response = self.app.clone().oneshot(req).await.expect("response");
         let status = response.status();
-        let bytes = response.into_body().collect().await.expect("body").to_bytes();
+        let bytes = response
+            .into_body()
+            .collect()
+            .await
+            .expect("body")
+            .to_bytes();
         let body = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
         (status, body)
     }
@@ -158,13 +163,19 @@ async fn forged_headers_create_no_app_users_rows() {
             .unwrap();
         let _ = h.send(req).await;
     }
-    assert_eq!(h.app_user_count().await, before, "no row may be created from headers");
+    assert_eq!(
+        h.app_user_count().await,
+        before,
+        "no row may be created from headers"
+    );
 }
 
 #[tokio::test]
 async fn public_opportunity_list_stays_public_and_ignores_forged_admin() {
     let h = harness().await;
-    let plain = h.send(get("/api/v1/opportunities").body(Body::empty()).unwrap()).await;
+    let plain = h
+        .send(get("/api/v1/opportunities").body(Body::empty()).unwrap())
+        .await;
     let forged = h
         .send(
             get("/api/v1/opportunities")
@@ -177,16 +188,28 @@ async fn public_opportunity_list_stays_public_and_ignores_forged_admin() {
     // The in-memory SQLite backend does not implement the opportunities queries, so the status
     // here is not the point (against Postgres this route answers 200). What matters is that forged
     // admin headers get exactly the response an anonymous caller gets.
-    assert_ne!(plain.0, StatusCode::UNAUTHORIZED, "public route must not demand a login");
+    assert_ne!(
+        plain.0,
+        StatusCode::UNAUTHORIZED,
+        "public route must not demand a login"
+    );
     assert_ne!(plain.0, StatusCode::FORBIDDEN);
     assert_eq!(plain.0, forged.0);
-    assert_eq!(plain.1, forged.1, "forged headers must not change what an anonymous caller sees");
+    assert_eq!(
+        plain.1, forged.1,
+        "forged headers must not change what an anonymous caller sees"
+    );
 }
 
 #[tokio::test]
 async fn garbage_or_unknown_session_cookie_is_rejected() {
     let h = harness().await;
-    for cookie in ["sid=garbage", "sid=", "other=1", &format!("sid={}", new_token())] {
+    for cookie in [
+        "sid=garbage",
+        "sid=",
+        "other=1",
+        &format!("sid={}", new_token()),
+    ] {
         let req = get("/api/v1/profiles/me")
             .header(header::COOKIE, cookie)
             .body(Body::empty())
@@ -206,7 +229,9 @@ async fn owner_session_is_admin_and_is_not_overridden_by_headers() {
         "/api/v1/opportunities",
         &json!({"title": "", "category": "invalid_category", "deadline": -10.0}),
     );
-    let (status, resp) = h.send(b.header(header::COOKIE, &cookie).body(body).unwrap()).await;
+    let (status, resp) = h
+        .send(b.header(header::COOKIE, &cookie).body(body).unwrap())
+        .await;
     assert_eq!(status, StatusCode::BAD_REQUEST, "{resp}");
 
     // A header claiming a lower role does not demote it, a header claiming admin is irrelevant.

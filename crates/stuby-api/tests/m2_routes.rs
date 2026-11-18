@@ -4,6 +4,8 @@
 //! - Peer Profiles & Matching (/api/v1/profiles)
 //! - Guidelines Study Pipeline Hook (/api/v1/opportunities/{id}/study)
 
+mod common;
+
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -41,7 +43,7 @@ async fn send_req(app: &axum::Router, req: Request<Body>) -> (StatusCode, Value)
 fn build_req(
     method: &str,
     uri: &str,
-    role: &str,
+    _role: &str,
     token: &str,
     body: Option<Value>,
 ) -> Request<Body> {
@@ -49,8 +51,7 @@ fn build_req(
         .method(method)
         .uri(uri)
         .header(header::CONTENT_TYPE, "application/json")
-        .header("X-User-Role", role)
-        .header(header::AUTHORIZATION, format!("Bearer {token}"));
+        .header(header::COOKIE, common::cookie_for(token));
     if let Some(b) = body {
         builder
             .body(Body::from(serde_json::to_vec(&b).unwrap()))
@@ -65,12 +66,15 @@ fn build_req(
 // =========================================================================
 
 #[tokio::test]
-#[ignore = "needs Postgres and STALE: still sends the forged headers P0-1 removed; port to session cookies"]
+#[ignore = "needs Postgres: cargo run -p stuby-devdb"]
 async fn test_opportunities_admin_guard_and_crud() {
     let t = fresh_db().await;
     let owner = ensure_owner(t.app.clone()).await.expect("owner");
     let db = Db::connect(t.app.clone(), owner, 3).await.expect("db");
-    let sessions = SessionStore::connect(t.admin.clone()).await.expect("sessions");
+    let sessions = SessionStore::connect(t.admin.clone())
+        .await
+        .expect("sessions");
+    common::seed_sessions(t.admin.clone(), &sessions, owner).await;
     let auth = Auth::from_password("test-pass", false, 7, false).expect("auth");
     let state = ApiState {
         app: App::new(db, AppConfig::default()),
@@ -200,12 +204,15 @@ async fn test_opportunities_admin_guard_and_crud() {
 // =========================================================================
 
 #[tokio::test]
-#[ignore = "needs Postgres and STALE: still sends the forged headers P0-1 removed; port to session cookies"]
+#[ignore = "needs Postgres: cargo run -p stuby-devdb"]
 async fn test_tracking_lifecycle_transitions_and_reminders() {
     let t = fresh_db().await;
     let owner = ensure_owner(t.app.clone()).await.expect("owner");
     let db = Db::connect(t.app.clone(), owner, 3).await.expect("db");
-    let sessions = SessionStore::connect(t.admin.clone()).await.expect("sessions");
+    let sessions = SessionStore::connect(t.admin.clone())
+        .await
+        .expect("sessions");
+    common::seed_sessions(t.admin.clone(), &sessions, owner).await;
     let auth = Auth::from_password("test-pass", false, 7, false).expect("auth");
     let state = ApiState {
         app: App::new(db, AppConfig::default()),
@@ -245,7 +252,7 @@ async fn test_tracking_lifecycle_transitions_and_reminders() {
             "POST",
             "/api/v1/tracked-opportunities",
             "student",
-            "student-alice",
+            "admin-user",
             Some(json!({ "opportunity_id": opp_id })),
         ),
     )
@@ -262,7 +269,7 @@ async fn test_tracking_lifecycle_transitions_and_reminders() {
             "POST",
             "/api/v1/tracked-opportunities",
             "student",
-            "student-alice",
+            "admin-user",
             Some(json!({ "opportunity_id": opp_id })),
         ),
     )
@@ -277,7 +284,7 @@ async fn test_tracking_lifecycle_transitions_and_reminders() {
             "PATCH",
             &format!("/api/v1/tracked-opportunities/{track_id}"),
             "student",
-            "student-alice",
+            "admin-user",
             Some(json!({ "status": "Applied" })),
         ),
     )
@@ -294,7 +301,7 @@ async fn test_tracking_lifecycle_transitions_and_reminders() {
             "PATCH",
             &format!("/api/v1/tracked-opportunities/{track_id}"),
             "student",
-            "student-alice",
+            "admin-user",
             Some(json!({ "status": "Done" })),
         ),
     )
@@ -311,7 +318,7 @@ async fn test_tracking_lifecycle_transitions_and_reminders() {
             "PATCH",
             &format!("/api/v1/tracked-opportunities/{track_id}"),
             "student",
-            "student-alice",
+            "admin-user",
             Some(json!({ "status": "Saved" })),
         ),
     )
@@ -341,7 +348,7 @@ async fn test_tracking_lifecycle_transitions_and_reminders() {
             "DELETE",
             &format!("/api/v1/tracked-opportunities/{track_id}"),
             "student",
-            "student-alice",
+            "admin-user",
             None,
         ),
     )
@@ -355,12 +362,15 @@ async fn test_tracking_lifecycle_transitions_and_reminders() {
 // =========================================================================
 
 #[tokio::test]
-#[ignore = "needs Postgres and STALE: still sends the forged headers P0-1 removed; port to session cookies"]
+#[ignore = "needs Postgres: cargo run -p stuby-devdb"]
 async fn test_profiles_auto_init_and_boundaries() {
     let t = fresh_db().await;
     let owner = ensure_owner(t.app.clone()).await.expect("owner");
     let db = Db::connect(t.app.clone(), owner, 3).await.expect("db");
-    let sessions = SessionStore::connect(t.admin.clone()).await.expect("sessions");
+    let sessions = SessionStore::connect(t.admin.clone())
+        .await
+        .expect("sessions");
+    common::seed_sessions(t.admin.clone(), &sessions, owner).await;
     let auth = Auth::from_password("test-pass", false, 7, false).expect("auth");
     let state = ApiState {
         app: App::new(db, AppConfig::default()),
@@ -377,11 +387,11 @@ async fn test_profiles_auto_init_and_boundaries() {
     // 1. GET /profiles/me auto-initializes profile if absent
     let (me_status, me_body) = send_req(
         &app,
-        build_req("GET", "/api/v1/profiles/me", "student", "student-alice", None),
+        build_req("GET", "/api/v1/profiles/me", "student", "admin-user", None),
     )
     .await;
     assert_eq!(me_status, StatusCode::OK);
-    assert_eq!(me_body["profile"]["user_id"], "student-alice");
+    assert_eq!(me_body["profile"]["user_id"], owner.to_string());
     assert_eq!(me_body["profile"]["major"], "Informatika");
 
     // 2. PUT /profiles/me validates max 20 skills
@@ -392,7 +402,7 @@ async fn test_profiles_auto_init_and_boundaries() {
             "PUT",
             "/api/v1/profiles/me",
             "student",
-            "student-alice",
+            "admin-user",
             Some(json!({ "skills": twenty_one_skills })),
         ),
     )
@@ -408,7 +418,7 @@ async fn test_profiles_auto_init_and_boundaries() {
             "PUT",
             "/api/v1/profiles/me",
             "student",
-            "student-alice",
+            "admin-user",
             Some(json!({ "bio": too_long_bio })),
         ),
     )
@@ -423,7 +433,7 @@ async fn test_profiles_auto_init_and_boundaries() {
             "PUT",
             "/api/v1/profiles/me",
             "student",
-            "student-alice",
+            "admin-user",
             Some(json!({ "batch_year": 1940 })),
         ),
     )
@@ -438,7 +448,7 @@ async fn test_profiles_auto_init_and_boundaries() {
             "PUT",
             "/api/v1/profiles/me",
             "student",
-            "student-alice",
+            "admin-user",
             Some(json!({
                 "full_name": "Alice Wonderland",
                 "major": "Informatika",
@@ -450,12 +460,21 @@ async fn test_profiles_auto_init_and_boundaries() {
     .await;
     assert_eq!(u_status, StatusCode::OK);
     assert_eq!(u_body["profile"]["full_name"], "Alice Wonderland");
-    assert_eq!(u_body["profile"]["skills"], json!(["Rust", "Axum", "TypeScript"]));
+    assert_eq!(
+        u_body["profile"]["skills"],
+        json!(["Rust", "Axum", "TypeScript"])
+    );
 
     // 6. GET /profiles with skill filter
     let (list_status, list_body) = send_req(
         &app,
-        build_req("GET", "/api/v1/profiles?skill=Rust", "student", "student-alice", None),
+        build_req(
+            "GET",
+            "/api/v1/profiles?skill=Rust",
+            "student",
+            "admin-user",
+            None,
+        ),
     )
     .await;
     assert_eq!(list_status, StatusCode::OK);
@@ -469,12 +488,15 @@ async fn test_profiles_auto_init_and_boundaries() {
 // =========================================================================
 
 #[tokio::test]
-#[ignore = "needs Postgres and STALE: still sends the forged headers P0-1 removed; port to session cookies"]
+#[ignore = "needs Postgres: cargo run -p stuby-devdb"]
 async fn test_study_pipeline_guideline_hook_and_document() {
     let t = fresh_db().await;
     let owner = ensure_owner(t.app.clone()).await.expect("owner");
     let db = Db::connect(t.app.clone(), owner, 3).await.expect("db");
-    let sessions = SessionStore::connect(t.admin.clone()).await.expect("sessions");
+    let sessions = SessionStore::connect(t.admin.clone())
+        .await
+        .expect("sessions");
+    common::seed_sessions(t.admin.clone(), &sessions, owner).await;
     let auth = Auth::from_password("test-pass", false, 7, false).expect("auth");
     let state = ApiState {
         app: App::new(db, AppConfig::default()),
@@ -589,7 +611,12 @@ async fn test_study_pipeline_guideline_hook_and_document() {
     .await;
     assert_eq!(doc_status, StatusCode::OK);
     assert_eq!(doc_body["document"]["id"], doc_id);
-    assert!(doc_body["document"]["content"].as_str().unwrap().contains("Format Proposal LKTI"));
+    assert!(
+        doc_body["document"]["content"]
+            .as_str()
+            .unwrap()
+            .contains("Format Proposal LKTI")
+    );
 }
 
 // =========================================================================
@@ -626,7 +653,10 @@ fn test_tracking_status_parser_invariants() {
     use stuby_storage::TrackingStatus;
 
     assert_eq!(TrackingStatus::parse("Saved"), Some(TrackingStatus::Saved));
-    assert_eq!(TrackingStatus::parse("Applied"), Some(TrackingStatus::Applied));
+    assert_eq!(
+        TrackingStatus::parse("Applied"),
+        Some(TrackingStatus::Applied)
+    );
     assert_eq!(TrackingStatus::parse("Done"), Some(TrackingStatus::Done));
     assert_eq!(TrackingStatus::parse("invalid"), None);
     assert_eq!(TrackingStatus::parse(""), None);

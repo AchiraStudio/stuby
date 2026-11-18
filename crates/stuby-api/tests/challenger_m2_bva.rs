@@ -6,6 +6,8 @@
 //! 3. Reminder suppression (remind == false for Applied and Done, remind == true for active Saved)
 //! 4. Multi-student RLS tenant isolation failure discovery.
 
+mod common;
+
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -42,7 +44,7 @@ async fn send_req(app: &axum::Router, req: Request<Body>) -> (StatusCode, Value)
 fn build_req(
     method: &str,
     uri: &str,
-    role: &str,
+    _role: &str,
     token: &str,
     body: Option<Value>,
 ) -> Request<Body> {
@@ -50,8 +52,7 @@ fn build_req(
         .method(method)
         .uri(uri)
         .header(header::CONTENT_TYPE, "application/json")
-        .header("X-User-Role", role)
-        .header(header::AUTHORIZATION, format!("Bearer {token}"));
+        .header(header::COOKIE, common::cookie_for(token));
     if let Some(b) = body {
         builder
             .body(Body::from(serde_json::to_vec(&b).unwrap()))
@@ -65,7 +66,10 @@ async fn setup_test_app() -> (axum::Router, Db, uuid::Uuid) {
     let t = fresh_db().await;
     let owner = ensure_owner(t.app.clone()).await.expect("owner");
     let db = Db::connect(t.app.clone(), owner, 4).await.expect("db");
-    let sessions = SessionStore::connect(t.admin.clone()).await.expect("sessions");
+    let sessions = SessionStore::connect(t.admin.clone())
+        .await
+        .expect("sessions");
+    common::seed_sessions(t.admin.clone(), &sessions, owner).await;
     let auth = Auth::from_password("test-pass", false, 7, false).expect("auth");
     let state = ApiState {
         app: App::new(db.clone(), AppConfig::default()),
@@ -347,7 +351,12 @@ async fn test_study_pipeline_hook() {
     .await;
     assert_eq!(doc_status, StatusCode::OK);
     assert_eq!(doc_body["document"]["id"], doc_id);
-    assert!(doc_body["document"]["content"].as_str().unwrap().contains("Pedoman Penulisan"));
+    assert!(
+        doc_body["document"]["content"]
+            .as_str()
+            .unwrap()
+            .contains("Pedoman Penulisan")
+    );
 }
 
 // =========================================================================
@@ -358,36 +367,51 @@ async fn test_study_pipeline_hook() {
 fn test_reminder_suppression_logic_matrix() {
     // Contract: remind == (status == "Saved" && !is_overdue)
     // Verify truth table across all states and deadlines:
-    
+
     let now = 1_700_000_000.0;
 
     // Case 1: Saved + Future deadline (not overdue) -> remind: true
     let deadline_future = now + 86400.0;
     let is_overdue_future = now > deadline_future;
     let remind_saved_future = "Saved" == "Saved" && !is_overdue_future;
-    assert_eq!(remind_saved_future, true, "Saved with future deadline must remind");
+    assert!(
+        remind_saved_future,
+        "Saved with future deadline must remind"
+    );
 
     // Case 2: Saved + Past deadline (overdue) -> remind: false
     let deadline_past = now - 86400.0;
     let is_overdue_past = now > deadline_past;
     let remind_saved_past = "Saved" == "Saved" && !is_overdue_past;
-    assert_eq!(remind_saved_past, false, "Saved with past deadline must NOT remind");
+    assert!(
+        !remind_saved_past,
+        "Saved with past deadline must NOT remind"
+    );
 
     // Case 3: Applied + Future deadline -> remind: false
     let remind_applied_future = "Applied" == "Saved" && !is_overdue_future;
-    assert_eq!(remind_applied_future, false, "Applied with future deadline must NOT remind");
+    assert!(
+        !remind_applied_future,
+        "Applied with future deadline must NOT remind"
+    );
 
     // Case 4: Applied + Past deadline -> remind: false
     let remind_applied_past = "Applied" == "Saved" && !is_overdue_past;
-    assert_eq!(remind_applied_past, false, "Applied with past deadline must NOT remind");
+    assert!(
+        !remind_applied_past,
+        "Applied with past deadline must NOT remind"
+    );
 
     // Case 5: Done + Future deadline -> remind: false
     let remind_done_future = "Done" == "Saved" && !is_overdue_future;
-    assert_eq!(remind_done_future, false, "Done with future deadline must NOT remind");
+    assert!(
+        !remind_done_future,
+        "Done with future deadline must NOT remind"
+    );
 
     // Case 6: Done + Past deadline -> remind: false
     let remind_done_past = "Done" == "Saved" && !is_overdue_past;
-    assert_eq!(remind_done_past, false, "Done with past deadline must NOT remind");
+    assert!(!remind_done_past, "Done with past deadline must NOT remind");
 }
 
 // =========================================================================
@@ -396,7 +420,7 @@ fn test_reminder_suppression_logic_matrix() {
 
 #[tokio::test]
 async fn test_tracking_lifecycle_under_owner() {
-    let (app, _, owner) = setup_test_app().await;
+    let (app, _, _owner) = setup_test_app().await;
 
     // When tracking as the owner identity (which matches current_setting('app.user_id')):
     let (_, opp_res) = send_req(
@@ -425,7 +449,7 @@ async fn test_tracking_lifecycle_under_owner() {
             "POST",
             "/api/v1/tracked-opportunities",
             "admin",
-            &owner.to_string(),
+            "admin-user",
             Some(json!({ "opportunity_id": opp_id })),
         ),
     )
@@ -442,7 +466,7 @@ async fn test_tracking_lifecycle_under_owner() {
             "POST",
             "/api/v1/tracked-opportunities",
             "admin",
-            &owner.to_string(),
+            "admin-user",
             Some(json!({ "opportunity_id": opp_id })),
         ),
     )
@@ -457,7 +481,7 @@ async fn test_tracking_lifecycle_under_owner() {
             "PATCH",
             &format!("/api/v1/tracked-opportunities/{track_id}"),
             "admin",
-            &owner.to_string(),
+            "admin-user",
             Some(json!({ "status": "Applied" })),
         ),
     )
@@ -473,7 +497,7 @@ async fn test_tracking_lifecycle_under_owner() {
             "PATCH",
             &format!("/api/v1/tracked-opportunities/{track_id}"),
             "admin",
-            &owner.to_string(),
+            "admin-user",
             Some(json!({ "status": "Done" })),
         ),
     )
@@ -489,7 +513,7 @@ async fn test_tracking_lifecycle_under_owner() {
             "PATCH",
             &format!("/api/v1/tracked-opportunities/{track_id}"),
             "admin",
-            &owner.to_string(),
+            "admin-user",
             Some(json!({ "status": "Saved" })),
         ),
     )
@@ -504,7 +528,7 @@ async fn test_tracking_lifecycle_under_owner() {
             "PATCH",
             &format!("/api/v1/tracked-opportunities/{track_id}"),
             "admin",
-            &owner.to_string(),
+            "admin-user",
             Some(json!({ "status": "UnknownState" })),
         ),
     )
