@@ -16,7 +16,9 @@ async fn start(token: &str) -> Running {
     stuby_server::init_tracing();
     let dir = std::env::temp_dir().join(format!("stuby-local-{}", uuid::Uuid::new_v4()));
     let config = Config::local(&dir, PathBuf::from("../../app/dist"), 0, token.to_owned());
-    let server = Server::prepare(&config).await.expect("offline server starts with no settings");
+    let server = Server::prepare(&config)
+        .await
+        .expect("offline server starts with no settings");
     let addr = server.local_addr().expect("addr");
     let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
     tokio::spawn(async move {
@@ -55,9 +57,19 @@ async fn offline_app_signs_in_once_and_serves_the_study_features() {
     let r = start("secret-token-123").await;
 
     // Closed to everyone but the app's own window.
-    let no_cookie = r.http.post(format!("{}/api/rpc/ping", r.base)).send().await.unwrap();
+    let no_cookie = r
+        .http
+        .post(format!("{}/api/rpc/ping", r.base))
+        .send()
+        .await
+        .unwrap();
     assert_eq!(no_cookie.status(), 401);
-    let wrong = r.http.get(format!("{}/api/local-login?t=nope", r.base)).send().await.unwrap();
+    let wrong = r
+        .http
+        .get(format!("{}/api/local-login?t=nope", r.base))
+        .send()
+        .await
+        .unwrap();
     assert_eq!(wrong.status(), 403);
 
     let ok = r
@@ -98,8 +110,18 @@ async fn offline_app_signs_in_once_and_serves_the_study_features() {
     assert_eq!(session["authenticated"], true);
 
     for action in [
-        "ping", "get_settings", "list_subjects", "list_documents", "list_quizzes", "cards_stats",
-        "cards_due", "cards_export", "dashboard", "progress", "play_hub", "concepts_list",
+        "ping",
+        "get_settings",
+        "list_subjects",
+        "list_documents",
+        "list_quizzes",
+        "cards_stats",
+        "cards_due",
+        "cards_export",
+        "dashboard",
+        "progress",
+        "play_hub",
+        "concepts_list",
     ] {
         let (status, body) = rpc(&r, &cookie, action, json!({})).await;
         assert_eq!(status, 200, "{action}: {body}");
@@ -110,13 +132,25 @@ async fn offline_app_signs_in_once_and_serves_the_study_features() {
     let (status, created) = rpc(&r, &cookie, "create_subject", json!({"name": "Matematika"})).await;
     assert_eq!(status, 200, "{created}");
     let (_, subjects) = rpc(&r, &cookie, "list_subjects", json!({})).await;
-    assert_eq!(subjects["data"]["subjects"][0]["name"], "Matematika", "{subjects}");
+    assert_eq!(
+        subjects["data"]["subjects"][0]["name"], "Matematika",
+        "{subjects}"
+    );
     assert_eq!(subjects["data"]["subjects"][0]["doc_count"], 0);
 
-    let (status, saved) = rpc(&r, &cookie, "save_settings", json!({"settings": {"daily_goal_min": "25"}})).await;
+    let (status, saved) = rpc(
+        &r,
+        &cookie,
+        "save_settings",
+        json!({"settings": {"daily_goal_min": "25"}}),
+    )
+    .await;
     assert_eq!(status, 200, "{saved}");
     let (_, settings) = rpc(&r, &cookie, "get_settings", json!({})).await;
-    assert_eq!(settings["data"]["settings"]["daily_goal_min"], "25", "{settings}");
+    assert_eq!(
+        settings["data"]["settings"]["daily_goal_min"], "25",
+        "{settings}"
+    );
 
     let (status, logged) = rpc(&r, &cookie, "log_study", json!({"seconds": 90})).await;
     assert_eq!(status, 200, "{logged}");

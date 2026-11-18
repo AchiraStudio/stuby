@@ -5,9 +5,9 @@ use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::routing::get;
 use axum::{Json, Router};
-use stuby_storage::Row;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use stuby_storage::Row;
 
 use crate::error::ApiError;
 use crate::routes::auth_extract::AuthUser;
@@ -48,7 +48,11 @@ const MAX_CONTACT_INFO_BYTES: usize = 160_000;
 const MAX_AVATAR_CHARS: usize = 120_000;
 const MAX_LINKS: usize = 6;
 const BANNER_TONES: [&str; 5] = ["bamboo", "sun", "ink", "cream", "leaf"];
-const AVATAR_PREFIXES: [&str; 3] = ["data:image/webp;base64,", "data:image/jpeg;base64,", "data:image/png;base64,"];
+const AVATAR_PREFIXES: [&str; 3] = [
+    "data:image/webp;base64,",
+    "data:image/jpeg;base64,",
+    "data:image/png;base64,",
+];
 
 /// `peer_profiles.contact_info` is free-form JSON that the profile page uses for the parts of a
 /// profile the table has no column for: `handle`, `headline`, `location`, `banner`, `avatar` and
@@ -71,10 +75,14 @@ fn validate_contact_info(value: &Value) -> Result<(), &'static str> {
 
     if let Some(h) = text("handle")? {
         let n = h.chars().count();
-        let ok_chars = h.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '.');
+        let ok_chars = h
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '.');
         // an empty handle means "none"
         if !h.is_empty() && (!(3..=24).contains(&n) || !ok_chars) {
-            return Err("Nama pengguna harus 3 sampai 24 karakter: huruf kecil, angka, titik, atau garis bawah.");
+            return Err(
+                "Nama pengguna harus 3 sampai 24 karakter: huruf kecil, angka, titik, atau garis bawah.",
+            );
         }
     }
     if text("headline")?.is_some_and(|s| s.chars().count() > 80) {
@@ -83,21 +91,23 @@ fn validate_contact_info(value: &Value) -> Result<(), &'static str> {
     if text("location")?.is_some_and(|s| s.chars().count() > 60) {
         return Err("Lokasi maksimal 60 karakter.");
     }
-    if let Some(b) = text("banner")? {
-        if !BANNER_TONES.contains(&b) {
-            return Err("Warna sampul tidak dikenal.");
-        }
+    if let Some(b) = text("banner")?
+        && !BANNER_TONES.contains(&b)
+    {
+        return Err("Warna sampul tidak dikenal.");
     }
-    if let Some(a) = text("avatar")? {
-        if !a.is_empty() {
-            let payload = AVATAR_PREFIXES
-                .iter()
-                .find_map(|p| a.strip_prefix(p))
-                .ok_or("Foto profil harus berupa gambar WebP, JPEG, atau PNG.")?;
-            let b64 = payload.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'+' || c == b'/' || c == b'=');
-            if a.len() > MAX_AVATAR_CHARS || payload.is_empty() || !b64 {
-                return Err("Foto profil tidak valid atau terlalu besar.");
-            }
+    if let Some(a) = text("avatar")?
+        && !a.is_empty()
+    {
+        let payload = AVATAR_PREFIXES
+            .iter()
+            .find_map(|p| a.strip_prefix(p))
+            .ok_or("Foto profil harus berupa gambar WebP, JPEG, atau PNG.")?;
+        let b64 = payload
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || c == b'+' || c == b'/' || c == b'=');
+        if a.len() > MAX_AVATAR_CHARS || payload.is_empty() || !b64 {
+            return Err("Foto profil tidak valid atau terlalu besar.");
         }
     }
     match obj.get("links") {
@@ -113,8 +123,13 @@ fn validate_contact_info(value: &Value) -> Result<(), &'static str> {
                     return Err("Nama tautan wajib diisi, maksimal 40 karakter.");
                 }
                 let scheme_ok = url.starts_with("https://") || url.starts_with("http://");
-                if !scheme_ok || url.chars().count() > 300 || url.chars().any(|c| c.is_whitespace() || c.is_control()) {
-                    return Err("Tautan harus diawali http:// atau https:// dan tidak boleh berisi spasi.");
+                if !scheme_ok
+                    || url.chars().count() > 300
+                    || url.chars().any(|c| c.is_whitespace() || c.is_control())
+                {
+                    return Err(
+                        "Tautan harus diawali http:// atau https:// dan tidak boleh berisi spasi.",
+                    );
                 }
             }
         }
@@ -202,7 +217,10 @@ fn map_profile_dto(row: &Row, fallback_user_id: &str) -> PeerProfileDto {
             .and_then(Value::as_str)
             .unwrap_or_default()
             .to_owned(),
-        batch_year: row.get("batch_year").and_then(Value::as_i64).map(|y| y as i32),
+        batch_year: row
+            .get("batch_year")
+            .and_then(Value::as_i64)
+            .map(|y| y as i32),
         bio: row.get("bio").and_then(Value::as_str).map(str::to_owned),
         academic_interests,
         skills,
@@ -326,31 +344,57 @@ pub async fn update_my_profile(
 
     let full_name = body
         .full_name
-        .or_else(|| existing.as_ref().and_then(|r| r.get("full_name").and_then(Value::as_str).map(str::to_owned)))
+        .or_else(|| {
+            existing.as_ref().and_then(|r| {
+                r.get("full_name")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned)
+            })
+        })
         .unwrap_or_else(|| "Mahasiswa Belajar".to_string());
 
     let major = body
         .major
-        .or_else(|| existing.as_ref().and_then(|r| r.get("major").and_then(Value::as_str).map(str::to_owned)))
+        .or_else(|| {
+            existing
+                .as_ref()
+                .and_then(|r| r.get("major").and_then(Value::as_str).map(str::to_owned))
+        })
         .unwrap_or_else(|| "Informatika".to_string());
 
     let batch_year = body
         .batch_year
-        .or_else(|| existing.as_ref().and_then(|r| r.get("batch_year").and_then(Value::as_i64).map(|y| y as i32)))
+        .or_else(|| {
+            existing.as_ref().and_then(|r| {
+                r.get("batch_year")
+                    .and_then(Value::as_i64)
+                    .map(|y| y as i32)
+            })
+        })
         .or(Some(2024));
 
     let bio = body
         .bio
-        .or_else(|| existing.as_ref().and_then(|r| r.get("bio").and_then(Value::as_str).map(str::to_owned)))
+        .or_else(|| {
+            existing
+                .as_ref()
+                .and_then(|r| r.get("bio").and_then(Value::as_str).map(str::to_owned))
+        })
         .unwrap_or_default();
 
     let academic_interests = body
         .academic_interests
         .or_else(|| {
-            existing.as_ref().and_then(|r| match r.get("academic_interests") {
-                Some(Value::Array(arr)) => Some(arr.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect()),
-                _ => None,
-            })
+            existing
+                .as_ref()
+                .and_then(|r| match r.get("academic_interests") {
+                    Some(Value::Array(arr)) => Some(
+                        arr.iter()
+                            .filter_map(|v| v.as_str().map(str::to_owned))
+                            .collect(),
+                    ),
+                    _ => None,
+                })
         })
         .unwrap_or_default();
 
@@ -358,7 +402,11 @@ pub async fn update_my_profile(
         .skills
         .or_else(|| {
             existing.as_ref().and_then(|r| match r.get("skills") {
-                Some(Value::Array(arr)) => Some(arr.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect()),
+                Some(Value::Array(arr)) => Some(
+                    arr.iter()
+                        .filter_map(|v| v.as_str().map(str::to_owned))
+                        .collect(),
+                ),
                 _ => None,
             })
         })
@@ -366,12 +414,22 @@ pub async fn update_my_profile(
 
     let contact_info = body
         .contact_info
-        .or_else(|| existing.as_ref().and_then(|r| r.get("contact_info").cloned()))
+        .or_else(|| {
+            existing
+                .as_ref()
+                .and_then(|r| r.get("contact_info").cloned())
+        })
         .unwrap_or_else(|| json!({}));
 
     let is_looking_for_team = body
         .is_looking_for_team
-        .or_else(|| existing.as_ref().and_then(|r| r.get("is_looking_for_team").and_then(Value::as_i64).map(|v| v as i32)))
+        .or_else(|| {
+            existing.as_ref().and_then(|r| {
+                r.get("is_looking_for_team")
+                    .and_then(Value::as_i64)
+                    .map(|v| v as i32)
+            })
+        })
         .unwrap_or(1);
 
     let now = stuby_application::util::now();
@@ -410,7 +468,13 @@ pub async fn update_my_profile(
             ],
         )
         .await
-        .map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "internal_error", e.to_string()))?;
+        .map_err(|e| {
+            ApiError::new(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "internal_error",
+                e.to_string(),
+            )
+        })?;
 
     let row = state
         .app
@@ -443,9 +507,21 @@ pub async fn list_profiles(
     State(state): State<ApiState>,
     Query(query): Query<ListProfilesQuery>,
 ) -> Result<impl IntoResponse, ApiError> {
-    let major_filter = query.major.as_deref().map(str::trim).filter(|s| !s.is_empty());
-    let skill_filter = query.skill.as_deref().map(str::trim).filter(|s| !s.is_empty());
-    let search_filter = query.search.as_deref().map(str::trim).filter(|s| !s.is_empty());
+    let major_filter = query
+        .major
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    let skill_filter = query
+        .skill
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    let search_filter = query
+        .search
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
 
     let looking_for_team: Option<i32> = match query.looking_for_team.as_deref() {
         Some("1") | Some("true") => Some(1),
@@ -478,7 +554,10 @@ pub async fn list_profiles(
         .await
         .map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "internal_error", e.to_string()))?;
 
-    let profiles: Vec<PeerProfileDto> = rows.into_iter().map(|r| without_avatar(map_profile_dto(&r, ""))).collect();
+    let profiles: Vec<PeerProfileDto> = rows
+        .into_iter()
+        .map(|r| without_avatar(map_profile_dto(&r, "")))
+        .collect();
     Ok(Json(ProfilesListResponse { profiles }))
 }
 
@@ -521,7 +600,10 @@ mod tests {
         assert_eq!(validate_contact_info(&v), Ok(()), "{v}");
     }
     fn bad(v: Value) {
-        assert!(validate_contact_info(&v).is_err(), "should be rejected: {v}");
+        assert!(
+            validate_contact_info(&v).is_err(),
+            "should be rejected: {v}"
+        );
     }
 
     #[test]
@@ -538,13 +620,22 @@ mod tests {
 
     #[test]
     fn rejects_dangerous_or_malformed_links() {
-        for url in ["javascript:alert(1)", "data:text/html,<script>", "//evil.test", "ftp://x.test", "https://a b.test", "https://x.test/\u{0}"] {
+        for url in [
+            "javascript:alert(1)",
+            "data:text/html,<script>",
+            "//evil.test",
+            "ftp://x.test",
+            "https://a b.test",
+            "https://x.test/\u{0}",
+        ] {
             bad(json!({ "links": [{ "label": "x", "url": url }] }));
         }
         bad(json!({ "links": [{ "label": "", "url": "https://x.test" }] }));
         bad(json!({ "links": [{ "label": "x" }] }));
         bad(json!({ "links": "https://x.test" }));
-        let too_many: Vec<Value> = (0..7).map(|i| json!({ "label": format!("l{i}"), "url": "https://x.test" })).collect();
+        let too_many: Vec<Value> = (0..7)
+            .map(|i| json!({ "label": format!("l{i}"), "url": "https://x.test" }))
+            .collect();
         bad(json!({ "links": too_many }));
     }
 

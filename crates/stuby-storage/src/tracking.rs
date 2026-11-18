@@ -79,8 +79,15 @@ impl TrackedOpportunityWithDetails {
             _ => Vec::new(),
         };
 
-        let deadline = row.get("opp_deadline").and_then(Value::as_f64).unwrap_or_default();
-        let status = row.get("status").and_then(Value::as_str).unwrap_or("Saved").to_owned();
+        let deadline = row
+            .get("opp_deadline")
+            .and_then(Value::as_f64)
+            .unwrap_or_default();
+        let status = row
+            .get("status")
+            .and_then(Value::as_str)
+            .unwrap_or("Saved")
+            .to_owned();
         let countdown_seconds = deadline - now;
         let is_overdue = now > deadline;
         let remind = status == "Saved" && !is_overdue;
@@ -88,24 +95,60 @@ impl TrackedOpportunityWithDetails {
         Ok(Self {
             id: row.get("id").and_then(Value::as_i64).unwrap_or_default(),
             user_id,
-            opportunity_id: row.get("opportunity_id").and_then(Value::as_i64).unwrap_or_default(),
+            opportunity_id: row
+                .get("opportunity_id")
+                .and_then(Value::as_i64)
+                .unwrap_or_default(),
             status,
             notes: row.get("notes").and_then(Value::as_str).map(str::to_owned),
-            created_at: row.get("created_at").and_then(Value::as_f64).unwrap_or_default(),
-            updated_at: row.get("updated_at").and_then(Value::as_f64).unwrap_or_default(),
+            created_at: row
+                .get("created_at")
+                .and_then(Value::as_f64)
+                .unwrap_or_default(),
+            updated_at: row
+                .get("updated_at")
+                .and_then(Value::as_f64)
+                .unwrap_or_default(),
             applied_at: row.get("applied_at").and_then(Value::as_f64),
             completed_at: row.get("completed_at").and_then(Value::as_f64),
             opportunity: OpportunitySummary {
-                id: row.get("opportunity_id").and_then(Value::as_i64).unwrap_or_default(),
-                title: row.get("opp_title").and_then(Value::as_str).unwrap_or_default().to_owned(),
-                category: row.get("opp_category").and_then(Value::as_str).unwrap_or_default().to_owned(),
-                organizer: row.get("opp_organizer").and_then(Value::as_str).unwrap_or_default().to_owned(),
+                id: row
+                    .get("opportunity_id")
+                    .and_then(Value::as_i64)
+                    .unwrap_or_default(),
+                title: row
+                    .get("opp_title")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned(),
+                category: row
+                    .get("opp_category")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned(),
+                organizer: row
+                    .get("opp_organizer")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned(),
                 deadline,
-                reward: row.get("opp_reward").and_then(Value::as_str).map(str::to_owned),
+                reward: row
+                    .get("opp_reward")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned),
                 target_majors,
-                website_url: row.get("opp_website_url").and_then(Value::as_str).map(str::to_owned),
-                guideline_url: row.get("opp_guideline_url").and_then(Value::as_str).map(str::to_owned),
-                guideline_text: row.get("opp_guideline_text").and_then(Value::as_str).map(str::to_owned),
+                website_url: row
+                    .get("opp_website_url")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned),
+                guideline_url: row
+                    .get("opp_guideline_url")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned),
+                guideline_text: row
+                    .get("opp_guideline_text")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned),
             },
             countdown_seconds,
             is_overdue,
@@ -164,7 +207,9 @@ impl Db {
             )
             .await?;
 
-        rows.iter().map(|r| TrackedOpportunityWithDetails::from_row(r, now)).collect()
+        rows.iter()
+            .map(|r| TrackedOpportunityWithDetails::from_row(r, now))
+            .collect()
     }
 
     /// Get a single tracked opportunity item by tracking ID.

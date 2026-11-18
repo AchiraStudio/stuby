@@ -38,21 +38,61 @@ impl Opportunity {
 
         Ok(Self {
             id: row.get("id").and_then(Value::as_i64).unwrap_or_default(),
-            creator_id: row.get("creator_id").and_then(Value::as_str).map(str::to_owned),
-            title: row.get("title").and_then(Value::as_str).unwrap_or_default().to_owned(),
-            description: row.get("description").and_then(Value::as_str).unwrap_or_default().to_owned(),
-            category: row.get("category").and_then(Value::as_str).unwrap_or_default().to_owned(),
-            organizer: row.get("organizer").and_then(Value::as_str).unwrap_or_default().to_owned(),
-            deadline: row.get("deadline").and_then(Value::as_f64).unwrap_or_default(),
+            creator_id: row
+                .get("creator_id")
+                .and_then(Value::as_str)
+                .map(str::to_owned),
+            title: row
+                .get("title")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned(),
+            description: row
+                .get("description")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned(),
+            category: row
+                .get("category")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned(),
+            organizer: row
+                .get("organizer")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned(),
+            deadline: row
+                .get("deadline")
+                .and_then(Value::as_f64)
+                .unwrap_or_default(),
             reward: row.get("reward").and_then(Value::as_str).map(str::to_owned),
             target_majors,
-            eligibility: row.get("eligibility").and_then(Value::as_str).map(str::to_owned),
-            website_url: row.get("website_url").and_then(Value::as_str).map(str::to_owned),
-            guideline_url: row.get("guideline_url").and_then(Value::as_str).map(str::to_owned),
-            guideline_text: row.get("guideline_text").and_then(Value::as_str).map(str::to_owned),
+            eligibility: row
+                .get("eligibility")
+                .and_then(Value::as_str)
+                .map(str::to_owned),
+            website_url: row
+                .get("website_url")
+                .and_then(Value::as_str)
+                .map(str::to_owned),
+            guideline_url: row
+                .get("guideline_url")
+                .and_then(Value::as_str)
+                .map(str::to_owned),
+            guideline_text: row
+                .get("guideline_text")
+                .and_then(Value::as_str)
+                .map(str::to_owned),
             is_published: row.get("is_published").and_then(Value::as_i64).unwrap_or(1) as i32,
-            created_at: row.get("created_at").and_then(Value::as_f64).unwrap_or_default(),
-            updated_at: row.get("updated_at").and_then(Value::as_f64).unwrap_or_default(),
+            created_at: row
+                .get("created_at")
+                .and_then(Value::as_f64)
+                .unwrap_or_default(),
+            updated_at: row
+                .get("updated_at")
+                .and_then(Value::as_f64)
+                .unwrap_or_default(),
         })
     }
 }

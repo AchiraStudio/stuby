@@ -3,8 +3,8 @@
 
 use std::future::Future;
 
-use stuby_storage::{Db, args};
 use serde_json::{Value, json};
+use stuby_storage::{Db, args};
 
 use crate::app::App;
 use crate::error::{AppError, HResult};

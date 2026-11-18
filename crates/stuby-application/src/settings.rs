@@ -1,7 +1,7 @@
 //! User-editable settings (`settings` table) with the legacy defaults.
 
-use stuby_storage::{Db, args};
 use serde_json::{Map, Value};
+use stuby_storage::{Db, args};
 
 use crate::config::DEFAULT_SETTINGS;
 use crate::error::AppError;

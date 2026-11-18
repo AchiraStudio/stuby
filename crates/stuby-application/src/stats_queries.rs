@@ -1,11 +1,11 @@
 //! Database side of `stats.py`: event logging, daily totals and quiz progress queries.
 //! The calendar/streak arithmetic itself lives in `stuby_core::stats`.
 
+use chrono::NaiveDate;
+use serde_json::{Value, json};
 use stuby_core::numeric::py_round;
 use stuby_core::stats::{self, DayTotals, StreakInfo, Totals};
 use stuby_storage::args;
-use chrono::NaiveDate;
-use serde_json::{Value, json};
 
 use crate::app::App;
 use crate::error::AppError;

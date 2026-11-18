@@ -6,14 +6,13 @@
 //! 3. Reminder suppression invariant (remind == false for Applied and Done under all deadline conditions).
 //! 4. Lifecycle state transitions (Saved -> Applied -> Done) and timestamp recording/preservation.
 
-use stuby_storage::testing::{TestDb, fresh_db};
-use stuby_storage::{
-    CreateOpportunityInput, Db, Opportunity, OpportunityFilter, PeerProfile,
-    ProfileFilter, Row, TrackedOpportunityWithDetails, TrackingStatus,
-    UpsertProfileInput, Uuid, args, ensure_owner,
-};
 use serde_json::{Value, json};
 use sqlx::postgres::PgPoolOptions;
+use stuby_storage::testing::{TestDb, fresh_db};
+use stuby_storage::{
+    CreateOpportunityInput, Db, Opportunity, OpportunityFilter, PeerProfile, ProfileFilter, Row,
+    TrackedOpportunityWithDetails, TrackingStatus, UpsertProfileInput, Uuid, args, ensure_owner,
+};
 
 const IGNORE_MSG: &str = "needs Postgres: cargo run -p stuby-devdb";
 
@@ -24,7 +23,10 @@ const IGNORE_MSG: &str = "needs Postgres: cargo run -p stuby-devdb";
 #[test]
 fn unit_test_tracking_status_enum_parser() {
     assert_eq!(TrackingStatus::parse("Saved"), Some(TrackingStatus::Saved));
-    assert_eq!(TrackingStatus::parse("Applied"), Some(TrackingStatus::Applied));
+    assert_eq!(
+        TrackingStatus::parse("Applied"),
+        Some(TrackingStatus::Applied)
+    );
     assert_eq!(TrackingStatus::parse("Done"), Some(TrackingStatus::Done));
 
     // Case-sensitive and invalid inputs
@@ -57,7 +59,10 @@ fn unit_test_opportunity_jsonb_parsing_bva() {
     row_empty.insert("updated_at".to_string(), json!(100.0));
 
     let opp_empty = Opportunity::from_row(&row_empty).expect("from_row empty array");
-    assert!(opp_empty.target_majors.is_empty(), "expected empty vec for []");
+    assert!(
+        opp_empty.target_majors.is_empty(),
+        "expected empty vec for []"
+    );
 
     // Case 2: Large array of 50 majors
     let majors_50: Vec<String> = (1..=50).map(|i| format!("Program Studi #{i}")).collect();
@@ -85,12 +90,24 @@ fn unit_test_opportunity_jsonb_parsing_bva() {
     let opp_special = Opportunity::from_row(&row_special).expect("from_row special characters");
     assert_eq!(opp_special.target_majors.len(), 7);
     assert_eq!(opp_special.target_majors[0], "Informatika & Komputer");
-    assert_eq!(opp_special.target_majors[1], "O'Connor's \"Advanced\" Computing");
+    assert_eq!(
+        opp_special.target_majors[1],
+        "O'Connor's \"Advanced\" Computing"
+    );
     assert_eq!(opp_special.target_majors[2], "Teknik \\ Keamanan \\ Siber");
     assert_eq!(opp_special.target_majors[3], "Kecerdasan Buatan 🚀 🤖");
-    assert_eq!(opp_special.target_majors[4], "日本語専攻 (Japanese Studies)");
-    assert_eq!(opp_special.target_majors[5], "<script>alert('xss')</script>");
-    assert_eq!(opp_special.target_majors[6], "Major with\nnewline\tand\rcarriage_return");
+    assert_eq!(
+        opp_special.target_majors[4],
+        "日本語専攻 (Japanese Studies)"
+    );
+    assert_eq!(
+        opp_special.target_majors[5],
+        "<script>alert('xss')</script>"
+    );
+    assert_eq!(
+        opp_special.target_majors[6],
+        "Major with\nnewline\tand\rcarriage_return"
+    );
 
     // Case 4: Dirty array with mixed non-string types (null, numbers, bools, objects)
     let dirty_json = json!([
@@ -126,7 +143,10 @@ fn unit_test_opportunity_jsonb_parsing_bva() {
 fn unit_test_peer_profile_jsonb_parsing_bva() {
     let mut row = Row::new();
     row.insert("id".to_string(), json!(10));
-    row.insert("user_uuid".to_string(), json!("00000000-0000-0000-0000-000000000001"));
+    row.insert(
+        "user_uuid".to_string(),
+        json!("00000000-0000-0000-0000-000000000001"),
+    );
     row.insert("full_name".to_string(), json!("Mahasiswa Uji"));
     row.insert("major".to_string(), json!("Sistem Informasi"));
     row.insert("batch_year".to_string(), json!(2024));
@@ -138,11 +158,19 @@ fn unit_test_peer_profile_jsonb_parsing_bva() {
     row.insert("created_at".to_string(), json!(10.0));
     row.insert("updated_at".to_string(), json!(10.0));
 
-    let prof_missing = PeerProfile::from_row(&row).expect("from_row profile with missing contact_info");
-    assert_eq!(prof_missing.user_id.as_deref(), Some("00000000-0000-0000-0000-000000000001"));
+    let prof_missing =
+        PeerProfile::from_row(&row).expect("from_row profile with missing contact_info");
+    assert_eq!(
+        prof_missing.user_id.as_deref(),
+        Some("00000000-0000-0000-0000-000000000001")
+    );
     assert!(prof_missing.academic_interests.is_empty());
     assert!(prof_missing.skills.is_empty());
-    assert_eq!(prof_missing.contact_info, json!({}), "missing contact_info must default to empty object");
+    assert_eq!(
+        prof_missing.contact_info,
+        json!({}),
+        "missing contact_info must default to empty object"
+    );
 
     // Observation: If row contains literal Value::Null, from_row retains Value::Null
     row.insert("contact_info".to_string(), Value::Null);
@@ -150,12 +178,18 @@ fn unit_test_peer_profile_jsonb_parsing_bva() {
     assert_eq!(prof_null.contact_info, Value::Null);
 
     // Special characters in skills and contact info
-    row.insert("skills".to_string(), json!(["C++", "C#", "Rust (async)", "🔥 AI", "\"quoted\""]));
-    row.insert("contact_info".to_string(), json!({
-        "email": "test+tag@example.com",
-        "phone": "+62-812-3456-7890",
-        "notes": "Line 1\nLine 2"
-    }));
+    row.insert(
+        "skills".to_string(),
+        json!(["C++", "C#", "Rust (async)", "🔥 AI", "\"quoted\""]),
+    );
+    row.insert(
+        "contact_info".to_string(),
+        json!({
+            "email": "test+tag@example.com",
+            "phone": "+62-812-3456-7890",
+            "notes": "Line 1\nLine 2"
+        }),
+    );
 
     let prof2 = PeerProfile::from_row(&row).expect("from_row profile with special skills");
     assert_eq!(prof2.skills.len(), 5);
@@ -184,7 +218,7 @@ fn unit_test_deadline_and_reminder_suppression_matrix() {
     ];
 
     let statuses = vec![
-        ("Saved", true),   // Eligible for reminder IF not overdue
+        ("Saved", true),    // Eligible for reminder IF not overdue
         ("Applied", false), // STRICTLY SUPPRESSED
         ("Done", false),    // STRICTLY SUPPRESSED
         ("Unknown", false), // Any non-Saved is suppressed
@@ -212,8 +246,8 @@ fn unit_test_deadline_and_reminder_suppression_matrix() {
             row.insert("opp_guideline_url".to_string(), Value::Null);
             row.insert("opp_guideline_text".to_string(), Value::Null);
 
-            let tracked = TrackedOpportunityWithDetails::from_row(&row, now)
-                .expect("from_row tracked item");
+            let tracked =
+                TrackedOpportunityWithDetails::from_row(&row, now).expect("from_row tracked item");
 
             // 1. Countdown seconds must match exact difference
             let expected_countdown = deadline - now;
@@ -254,7 +288,9 @@ fn unit_test_deadline_and_reminder_suppression_matrix() {
 // ============================================================================
 
 async fn setup_admin_and_student(t: &TestDb) -> (Db, Db, Uuid, Uuid) {
-    let admin_id = ensure_owner(t.app.clone()).await.expect("ensure_owner admin");
+    let admin_id = ensure_owner(t.app.clone())
+        .await
+        .expect("ensure_owner admin");
     let pool = PgPoolOptions::new()
         .max_connections(1)
         .connect_with(t.app.clone())
@@ -268,8 +304,12 @@ async fn setup_admin_and_student(t: &TestDb) -> (Db, Db, Uuid, Uuid) {
     .expect("insert student_bva");
     pool.close().await;
 
-    let admin_db = Db::connect(t.app.clone(), admin_id, 2).await.expect("admin db");
-    let student_db = Db::connect(t.app.clone(), student_id, 2).await.expect("student db");
+    let admin_db = Db::connect(t.app.clone(), admin_id, 2)
+        .await
+        .expect("admin db");
+    let student_db = Db::connect(t.app.clone(), student_id, 2)
+        .await
+        .expect("student db");
     (admin_db, student_db, admin_id, student_id)
 }
 
@@ -307,7 +347,10 @@ async fn live_postgres_jsonb_bva_and_containment() {
         .await
         .expect("get_opportunity")
         .expect("must exist");
-    assert!(opp_empty_get.target_majors.is_empty(), "must be empty vec in DB");
+    assert!(
+        opp_empty_get.target_majors.is_empty(),
+        "must be empty vec in DB"
+    );
 
     // Since target_majors is [], it MUST match filtering for ANY major (open to all)
     let list_for_inf = student_db
@@ -479,10 +522,17 @@ async fn live_postgres_jsonb_bva_and_containment() {
         .expect("upsert profile");
     assert!(prof_id > 0);
 
-    let my_profile = student_db.get_my_profile().await.expect("get_my_profile").expect("exists");
+    let my_profile = student_db
+        .get_my_profile()
+        .await
+        .expect("get_my_profile")
+        .expect("exists");
     assert_eq!(my_profile.skills.len(), 4);
     assert_eq!(my_profile.skills[3], "Docker / K8s 🐳");
-    assert_eq!(my_profile.contact_info["social"]["telegram"], "@challenger_bot");
+    assert_eq!(
+        my_profile.contact_info["social"]["telegram"],
+        "@challenger_bot"
+    );
 
     // Search by skill containing emoji & special chars
     let search_res = student_db
@@ -511,8 +561,16 @@ async fn live_postgres_jsonb_bva_and_containment() {
         .await
         .expect("upsert profile with None contact");
 
-    let my_profile2 = student_db.get_my_profile().await.expect("get_my_profile").expect("exists");
-    assert_eq!(my_profile2.contact_info, json!({}), "contact_info None must default to {{}}");
+    let my_profile2 = student_db
+        .get_my_profile()
+        .await
+        .expect("get_my_profile")
+        .expect("exists");
+    assert_eq!(
+        my_profile2.contact_info,
+        json!({}),
+        "contact_info None must default to {{}}"
+    );
 
     admin_db.close().await;
     student_db.close().await;
@@ -584,15 +642,36 @@ async fn live_postgres_deadline_filtering_and_reminder_suppression() {
     let open_ids: Vec<i64> = open_list.iter().map(|o| o.id).collect();
 
     // Exact Now, Urgent 1h, Urgent 23h, Far Future 2030 must be in OPEN
-    assert!(open_ids.contains(&created_opp_ids[2].1), "Exact Now must be open");
-    assert!(open_ids.contains(&created_opp_ids[3].1), "Urgent 1h must be open");
-    assert!(open_ids.contains(&created_opp_ids[4].1), "Urgent 23h must be open");
-    assert!(open_ids.contains(&created_opp_ids[5].1), "Far Future must be open");
+    assert!(
+        open_ids.contains(&created_opp_ids[2].1),
+        "Exact Now must be open"
+    );
+    assert!(
+        open_ids.contains(&created_opp_ids[3].1),
+        "Urgent 1h must be open"
+    );
+    assert!(
+        open_ids.contains(&created_opp_ids[4].1),
+        "Urgent 23h must be open"
+    );
+    assert!(
+        open_ids.contains(&created_opp_ids[5].1),
+        "Far Future must be open"
+    );
 
     // Past items and negative epoch must NOT be in OPEN
-    assert!(!open_ids.contains(&created_opp_ids[0].1), "Past Far must NOT be open");
-    assert!(!open_ids.contains(&created_opp_ids[1].1), "Past 1s must NOT be open");
-    assert!(!open_ids.contains(&created_opp_ids[6].1), "Negative epoch must NOT be open");
+    assert!(
+        !open_ids.contains(&created_opp_ids[0].1),
+        "Past Far must NOT be open"
+    );
+    assert!(
+        !open_ids.contains(&created_opp_ids[1].1),
+        "Past 1s must NOT be open"
+    );
+    assert!(
+        !open_ids.contains(&created_opp_ids[6].1),
+        "Negative epoch must NOT be open"
+    );
 
     // 2. Test OpportunityFilter status = "closed" (deadline < now)
     let closed_list = student_db
@@ -605,11 +684,26 @@ async fn live_postgres_deadline_filtering_and_reminder_suppression() {
         .expect("list closed");
     let closed_ids: Vec<i64> = closed_list.iter().map(|o| o.id).collect();
 
-    assert!(closed_ids.contains(&created_opp_ids[0].1), "Past Far must be closed");
-    assert!(closed_ids.contains(&created_opp_ids[1].1), "Past 1s must be closed");
-    assert!(closed_ids.contains(&created_opp_ids[6].1), "Negative epoch must be closed");
-    assert!(!closed_ids.contains(&created_opp_ids[2].1), "Exact Now must NOT be closed");
-    assert!(!closed_ids.contains(&created_opp_ids[3].1), "Urgent 1h must NOT be closed");
+    assert!(
+        closed_ids.contains(&created_opp_ids[0].1),
+        "Past Far must be closed"
+    );
+    assert!(
+        closed_ids.contains(&created_opp_ids[1].1),
+        "Past 1s must be closed"
+    );
+    assert!(
+        closed_ids.contains(&created_opp_ids[6].1),
+        "Negative epoch must be closed"
+    );
+    assert!(
+        !closed_ids.contains(&created_opp_ids[2].1),
+        "Exact Now must NOT be closed"
+    );
+    assert!(
+        !closed_ids.contains(&created_opp_ids[3].1),
+        "Urgent 1h must NOT be closed"
+    );
 
     // 3. Track all 7 opportunities and verify reminders in Saved status
     let mut tracked_ids = Vec::new();
@@ -637,13 +731,25 @@ async fn live_postgres_deadline_filtering_and_reminder_suppression() {
         if *dl < now {
             // Overdue items
             assert!(item.is_overdue, "{name} must be overdue");
-            assert!(item.countdown_seconds < 0.0, "{name} countdown must be negative");
-            assert!(!item.remind, "{name} reminder must be suppressed because it is overdue");
+            assert!(
+                item.countdown_seconds < 0.0,
+                "{name} countdown must be negative"
+            );
+            assert!(
+                !item.remind,
+                "{name} reminder must be suppressed because it is overdue"
+            );
         } else {
             // Exact now or future items
             assert!(!item.is_overdue, "{name} must not be overdue");
-            assert!(item.countdown_seconds >= 0.0, "{name} countdown must be non-negative");
-            assert!(item.remind, "{name} reminder must be active in Saved status");
+            assert!(
+                item.countdown_seconds >= 0.0,
+                "{name} countdown must be non-negative"
+            );
+            assert!(
+                item.remind,
+                "{name} reminder must be active in Saved status"
+            );
         }
     }
 
@@ -745,7 +851,10 @@ async fn live_postgres_lifecycle_transitions_and_timestamps() {
     assert_eq!(s0.created_at, t0);
     assert_eq!(s0.updated_at, t0);
     assert!(s0.applied_at.is_none(), "applied_at must be None on Saved");
-    assert!(s0.completed_at.is_none(), "completed_at must be None on Saved");
+    assert!(
+        s0.completed_at.is_none(),
+        "completed_at must be None on Saved"
+    );
     assert_eq!(s0.notes.as_deref(), Some("Catatan awal"));
     assert!(s0.remind, "Saved future opp must remind");
 
@@ -806,8 +915,16 @@ async fn live_postgres_lifecycle_transitions_and_timestamps() {
         .expect("get")
         .expect("exists");
     assert_eq!(s3.status, "Done");
-    assert_eq!(s3.applied_at, Some(t1), "applied_at must still be preserved");
-    assert_eq!(s3.completed_at, Some(t3), "completed_at must be recorded as t3");
+    assert_eq!(
+        s3.applied_at,
+        Some(t1),
+        "applied_at must still be preserved"
+    );
+    assert_eq!(
+        s3.completed_at,
+        Some(t3),
+        "completed_at must be recorded as t3"
+    );
     assert_eq!(s3.updated_at, t3);
     assert_eq!(s3.notes.as_deref(), Some("Juara 1!"));
     assert!(!s3.remind, "Done must suppress reminder");
@@ -844,8 +961,14 @@ async fn live_postgres_lifecycle_transitions_and_timestamps() {
         .expect("get")
         .expect("exists");
     assert_eq!(s5.status, "Saved");
-    assert!(s5.applied_at.is_none(), "demotion to Saved must clear applied_at");
-    assert!(s5.completed_at.is_none(), "demotion to Saved must clear completed_at");
+    assert!(
+        s5.applied_at.is_none(),
+        "demotion to Saved must clear applied_at"
+    );
+    assert!(
+        s5.completed_at.is_none(),
+        "demotion to Saved must clear completed_at"
+    );
     assert_eq!(s5.updated_at, t5);
     assert!(s5.remind, "Saved future opp must resume reminding");
 
@@ -886,7 +1009,6 @@ async fn live_postgres_lifecycle_transitions_and_timestamps() {
     t.drop_db().await;
 }
 
-
 #[test]
 fn unit_test_microsecond_float_precision() {
     let now = 1_700_000_000.543_21;
@@ -920,7 +1042,9 @@ fn unit_test_microsecond_float_precision() {
 async fn live_postgres_cascade_deletion_and_multi_student_lifecycle() {
     let _ = IGNORE_MSG;
     let t = fresh_db().await;
-    let admin_id = ensure_owner(t.app.clone()).await.expect("ensure_owner admin");
+    let admin_id = ensure_owner(t.app.clone())
+        .await
+        .expect("ensure_owner admin");
     let pool = PgPoolOptions::new()
         .max_connections(1)
         .connect_with(t.app.clone())
@@ -942,7 +1066,9 @@ async fn live_postgres_cascade_deletion_and_multi_student_lifecycle() {
     .expect("insert student_2");
     pool.close().await;
 
-    let admin_db = Db::connect(t.app.clone(), admin_id, 2).await.expect("admin db");
+    let admin_db = Db::connect(t.app.clone(), admin_id, 2)
+        .await
+        .expect("admin db");
     let s1_db = Db::connect(t.app.clone(), s1_id, 2).await.expect("s1 db");
     let s2_db = Db::connect(t.app.clone(), s2_id, 2).await.expect("s2 db");
 
@@ -972,35 +1098,70 @@ async fn live_postgres_cascade_deletion_and_multi_student_lifecycle() {
         .expect("create opp");
 
     // Student 1 tracks -> transitions to Applied
-    let tr1 = s1_db.track_opportunity(opp_id, Some("S1 note"), now).await.expect("s1 track");
-    s1_db.update_tracked_status(tr1, "Applied", None, now + 10.0).await.expect("s1 applied");
+    let tr1 = s1_db
+        .track_opportunity(opp_id, Some("S1 note"), now)
+        .await
+        .expect("s1 track");
+    s1_db
+        .update_tracked_status(tr1, "Applied", None, now + 10.0)
+        .await
+        .expect("s1 applied");
 
     // Student 2 tracks -> transitions to Done
-    let tr2 = s2_db.track_opportunity(opp_id, Some("S2 note"), now).await.expect("s2 track");
-    s2_db.update_tracked_status(tr2, "Done", None, now + 20.0).await.expect("s2 done");
+    let tr2 = s2_db
+        .track_opportunity(opp_id, Some("S2 note"), now)
+        .await
+        .expect("s2 track");
+    s2_db
+        .update_tracked_status(tr2, "Done", None, now + 20.0)
+        .await
+        .expect("s2 done");
 
     // Verify S1 status and reminder
-    let item1 = s1_db.get_tracked_opportunity(tr1, now + 30.0).await.expect("get s1").expect("exists");
+    let item1 = s1_db
+        .get_tracked_opportunity(tr1, now + 30.0)
+        .await
+        .expect("get s1")
+        .expect("exists");
     assert_eq!(item1.status, "Applied");
     assert!(!item1.remind);
     assert_eq!(item1.applied_at, Some(now + 10.0));
     assert!(item1.completed_at.is_none());
 
     // Verify S2 status and reminder
-    let item2 = s2_db.get_tracked_opportunity(tr2, now + 30.0).await.expect("get s2").expect("exists");
+    let item2 = s2_db
+        .get_tracked_opportunity(tr2, now + 30.0)
+        .await
+        .expect("get s2")
+        .expect("exists");
     assert_eq!(item2.status, "Done");
     assert!(!item2.remind);
     assert_eq!(item2.completed_at, Some(now + 20.0));
 
     // Admin deletes the opportunity -> must cascade delete both students' tracking rows
-    let deleted = admin_db.delete_opportunity(opp_id).await.expect("delete opp");
+    let deleted = admin_db
+        .delete_opportunity(opp_id)
+        .await
+        .expect("delete opp");
     assert!(deleted);
 
-    let item1_after = s1_db.get_tracked_opportunity(tr1, now + 40.0).await.expect("get s1 after");
-    assert!(item1_after.is_none(), "S1 tracking entry must be cascade deleted");
+    let item1_after = s1_db
+        .get_tracked_opportunity(tr1, now + 40.0)
+        .await
+        .expect("get s1 after");
+    assert!(
+        item1_after.is_none(),
+        "S1 tracking entry must be cascade deleted"
+    );
 
-    let item2_after = s2_db.get_tracked_opportunity(tr2, now + 40.0).await.expect("get s2 after");
-    assert!(item2_after.is_none(), "S2 tracking entry must be cascade deleted");
+    let item2_after = s2_db
+        .get_tracked_opportunity(tr2, now + 40.0)
+        .await
+        .expect("get s2 after");
+    assert!(
+        item2_after.is_none(),
+        "S2 tracking entry must be cascade deleted"
+    );
 
     admin_db.close().await;
     s1_db.close().await;

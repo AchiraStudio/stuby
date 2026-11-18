@@ -5,10 +5,10 @@
 //!   cargo run -p stuby-devdb
 //!   TEST_DATABASE_ADMIN_URL=... cargo test -p stuby-application -- --include-ignored
 
+use serde_json::{Value, json};
 use stuby_application::{App, AppConfig, dispatch};
 use stuby_storage::testing::fresh_db;
 use stuby_storage::{Db, args, ensure_owner};
-use serde_json::{Value, json};
 
 async fn call(app: &App, action: &str, params: Value) -> Value {
     dispatch(app, action, &params, None)

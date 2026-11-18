@@ -5,9 +5,9 @@ use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::routing::{get, patch};
 use axum::{Json, Router};
-use stuby_storage::{Row, TrackingStatus};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use stuby_storage::{Row, TrackingStatus};
 
 use crate::error::ApiError;
 use crate::routes::auth_extract::AuthUser;
@@ -16,10 +16,7 @@ use crate::state::ApiState;
 pub fn router() -> Router<ApiState> {
     Router::new()
         .route("/", get(list_tracked).post(create_tracked))
-        .route(
-            "/{id}",
-            patch(update_tracked_status).delete(delete_tracked),
-        )
+        .route("/{id}", patch(update_tracked_status).delete(delete_tracked))
 }
 
 #[derive(Debug, Deserialize)]
@@ -105,7 +102,10 @@ fn map_tracked_dto(row: &Row, now: f64, fallback_user_id: &str) -> TrackedOpport
         _ => Vec::new(),
     };
 
-    let deadline = row.get("opp_deadline").and_then(Value::as_f64).unwrap_or_default();
+    let deadline = row
+        .get("opp_deadline")
+        .and_then(Value::as_f64)
+        .unwrap_or_default();
     let status = row
         .get("status")
         .and_then(Value::as_str)
@@ -151,11 +151,23 @@ fn map_tracked_dto(row: &Row, now: f64, fallback_user_id: &str) -> TrackedOpport
                 .unwrap_or_default()
                 .to_owned(),
             deadline,
-            reward: row.get("opp_reward").and_then(Value::as_str).map(str::to_owned),
+            reward: row
+                .get("opp_reward")
+                .and_then(Value::as_str)
+                .map(str::to_owned),
             target_majors,
-            website_url: row.get("opp_website_url").and_then(Value::as_str).map(str::to_owned),
-            guideline_url: row.get("opp_guideline_url").and_then(Value::as_str).map(str::to_owned),
-            guideline_text: row.get("opp_guideline_text").and_then(Value::as_str).map(str::to_owned),
+            website_url: row
+                .get("opp_website_url")
+                .and_then(Value::as_str)
+                .map(str::to_owned),
+            guideline_url: row
+                .get("opp_guideline_url")
+                .and_then(Value::as_str)
+                .map(str::to_owned),
+            guideline_text: row
+                .get("opp_guideline_text")
+                .and_then(Value::as_str)
+                .map(str::to_owned),
             is_published: row
                 .get("opp_is_published")
                 .and_then(Value::as_i64)
@@ -170,11 +182,20 @@ fn map_tracked_dto(row: &Row, now: f64, fallback_user_id: &str) -> TrackedOpport
     TrackedOpportunityDto {
         id: row.get("id").and_then(Value::as_i64).unwrap_or_default(),
         user_id,
-        opportunity_id: row.get("opportunity_id").and_then(Value::as_i64).unwrap_or_default(),
+        opportunity_id: row
+            .get("opportunity_id")
+            .and_then(Value::as_i64)
+            .unwrap_or_default(),
         status,
         notes: row.get("notes").and_then(Value::as_str).map(str::to_owned),
-        created_at: row.get("created_at").and_then(Value::as_f64).unwrap_or_default(),
-        updated_at: row.get("updated_at").and_then(Value::as_f64).unwrap_or_default(),
+        created_at: row
+            .get("created_at")
+            .and_then(Value::as_f64)
+            .unwrap_or_default(),
+        updated_at: row
+            .get("updated_at")
+            .and_then(Value::as_f64)
+            .unwrap_or_default(),
         applied_at: row.get("applied_at").and_then(Value::as_f64),
         completed_at: row.get("completed_at").and_then(Value::as_f64),
         countdown_seconds,
@@ -191,8 +212,14 @@ pub async fn list_tracked(
     Query(query): Query<ListTrackedQuery>,
 ) -> Result<impl IntoResponse, ApiError> {
     let now = stuby_application::util::now();
-    let status_filter = query.status.as_deref().map(str::trim).filter(|s| !s.is_empty());
-    let normalized_status = status_filter.and_then(TrackingStatus::parse).map(|s| s.as_str());
+    let status_filter = query
+        .status
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    let normalized_status = status_filter
+        .and_then(TrackingStatus::parse)
+        .map(|s| s.as_str());
 
     let rows = state
         .app
@@ -241,7 +268,13 @@ pub async fn create_tracked(
         .db
         .get_opportunity(body.opportunity_id)
         .await
-        .map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "internal_error", e.to_string()))?
+        .map_err(|e| {
+            ApiError::new(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "internal_error",
+                e.to_string(),
+            )
+        })?
         .ok_or_else(|| {
             ApiError::new(
                 StatusCode::NOT_FOUND,
@@ -267,7 +300,13 @@ pub async fn create_tracked(
             stuby_storage::args![auth.user_id.to_string(), body.opportunity_id],
         )
         .await
-        .map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "internal_error", e.to_string()))?;
+        .map_err(|e| {
+            ApiError::new(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "internal_error",
+                e.to_string(),
+            )
+        })?;
 
     if existing.is_some() {
         return Err(ApiError::new(
@@ -293,7 +332,13 @@ pub async fn create_tracked(
             ],
         )
         .await
-        .map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "internal_error", e.to_string()))?;
+        .map_err(|e| {
+            ApiError::new(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "internal_error",
+                e.to_string(),
+            )
+        })?;
 
     let row = state
         .app
@@ -324,7 +369,10 @@ pub async fn create_tracked(
         })?;
 
     let dto = map_tracked_dto(&row, now, &auth.user_id_str);
-    Ok((StatusCode::CREATED, Json(TrackedItemResponse { tracked: dto })))
+    Ok((
+        StatusCode::CREATED,
+        Json(TrackedItemResponse { tracked: dto }),
+    ))
 }
 
 /// PATCH /api/v1/tracked-opportunities/{id}
@@ -353,7 +401,13 @@ pub async fn update_tracked_status(
             stuby_storage::args![id],
         )
         .await
-        .map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "internal_error", e.to_string()))?
+        .map_err(|e| {
+            ApiError::new(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "internal_error",
+                e.to_string(),
+            )
+        })?
         .ok_or_else(|| {
             ApiError::new(
                 StatusCode::NOT_FOUND,
@@ -424,7 +478,13 @@ pub async fn update_tracked_status(
             ],
         )
         .await
-        .map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "internal_error", e.to_string()))?;
+        .map_err(|e| {
+            ApiError::new(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "internal_error",
+                e.to_string(),
+            )
+        })?;
 
     let row = state
         .app
@@ -472,7 +532,13 @@ pub async fn delete_tracked(
             stuby_storage::args![id],
         )
         .await
-        .map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "internal_error", e.to_string()))?
+        .map_err(|e| {
+            ApiError::new(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "internal_error",
+                e.to_string(),
+            )
+        })?
         .ok_or_else(|| {
             ApiError::new(
                 StatusCode::NOT_FOUND,
@@ -501,7 +567,13 @@ pub async fn delete_tracked(
             stuby_storage::args![id],
         )
         .await
-        .map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "internal_error", e.to_string()))?;
+        .map_err(|e| {
+            ApiError::new(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "internal_error",
+                e.to_string(),
+            )
+        })?;
 
     Ok(Json(DeleteResponse { ok: true }))
 }

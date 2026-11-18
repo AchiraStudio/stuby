@@ -4,10 +4,10 @@
 //!   cargo run -p stuby-devdb
 //!   TEST_DATABASE_ADMIN_URL=... cargo test -p stuby-application -- --include-ignored
 
+use serde_json::{Value, json};
 use stuby_application::{App, AppConfig, dispatch};
 use stuby_storage::testing::{TestDb, fresh_db};
 use stuby_storage::{Db, args, ensure_owner};
-use serde_json::{Value, json};
 
 async fn app_for(t: &TestDb) -> App {
     let owner = ensure_owner(t.app.clone()).await.expect("owner");

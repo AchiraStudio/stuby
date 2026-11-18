@@ -22,7 +22,10 @@ use sqlx::sqlite::{
     SqliteConnectOptions, SqliteJournalMode, SqlitePool, SqlitePoolOptions, SqliteRow,
     SqliteSynchronous,
 };
-use sqlx::{AssertSqlSafe, Column as _, Row as _, SqliteConnection, SqlSafeStr, TypeInfo as _, ValueRef as _};
+use sqlx::{
+    AssertSqlSafe, Column as _, Row as _, SqlSafeStr, SqliteConnection, TypeInfo as _,
+    ValueRef as _,
+};
 use uuid::Uuid;
 
 use crate::db::{Arg, Row, StorageError};
@@ -56,7 +59,7 @@ static CAST_RE: LazyLock<Regex> =
 static PARAM_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\$(\d+)").expect("valid regex"));
 static LIMIT_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\b(LIMIT|OFFSET)\s+\$(\d+)").expect("valid regex"));
-static ILIKE_RE:LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\bILIKE\b").expect("valid regex"));
+static ILIKE_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\bILIKE\b").expect("valid regex"));
 
 /// Postgres-dialect SQL to SQLite-dialect SQL.
 #[must_use]
@@ -108,9 +111,7 @@ fn row_to_map(row: &SqliteRow) -> Result<Row, StorageError> {
         } else {
             let kind = raw.type_info().name().to_ascii_uppercase();
             match kind.as_str() {
-                "INTEGER" | "INT4" | "BOOLEAN" => {
-                    Value::from(row.try_get::<i64, _>(i)?)
-                }
+                "INTEGER" | "INT4" | "BOOLEAN" => Value::from(row.try_get::<i64, _>(i)?),
                 "REAL" | "NUMERIC" => {
                     let f = row.try_get::<f64, _>(i)?;
                     serde_json::Number::from_f64(f).map_or(Value::Null, Value::Number)
@@ -164,7 +165,9 @@ pub(crate) async fn run(
 }
 
 fn needs_server() -> StorageError {
-    StorageError::Other("Fitur ini membutuhkan server Stuby (tidak tersedia secara offline).".into())
+    StorageError::Other(
+        "Fitur ini membutuhkan server Stuby (tidak tersedia secara offline).".into(),
+    )
 }
 
 /// Opens (creating if needed) the database file, applies the on-device migrations, and makes sure
@@ -236,7 +239,9 @@ mod tests {
 
     #[test]
     fn flags_server_only_statements() {
-        assert!(unsupported("SELECT NULLIF(current_setting('app.user_id', true), '')"));
+        assert!(unsupported(
+            "SELECT NULLIF(current_setting('app.user_id', true), '')"
+        ));
         assert!(!unsupported("SELECT * FROM cards"));
     }
 }

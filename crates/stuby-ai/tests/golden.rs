@@ -4,8 +4,8 @@
 use std::fs;
 use std::path::PathBuf;
 
-use stuby_ai::extract_json;
 use serde_json::Value;
+use stuby_ai::extract_json;
 
 #[test]
 fn extract_json_matches_python_on_every_golden_case() {

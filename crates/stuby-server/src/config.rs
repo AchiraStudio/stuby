@@ -6,8 +6,8 @@ use std::net::{IpAddr, SocketAddr};
 use std::path::PathBuf;
 use std::str::FromStr;
 
-use stuby_storage::PgConnectOptions;
 use chrono_tz::Tz;
+use stuby_storage::PgConnectOptions;
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum ConfigError {
@@ -193,13 +193,22 @@ impl Config {
     /// `data_dir` (a SQLite file plus uploaded files); the app's own window signs itself in with
     /// `login_token` (see `stuby_api::auth::LocalLogin`).
     #[must_use]
-    pub fn local(data_dir: &std::path::Path, static_dir: PathBuf, port: u16, login_token: String) -> Self {
+    pub fn local(
+        data_dir: &std::path::Path,
+        static_dir: PathBuf,
+        port: u16,
+        login_token: String,
+    ) -> Self {
         Self {
             bind: SocketAddr::new(IpAddr::from([127, 0, 0, 1]), port),
             database_url: String::new(),
             database_admin_url: None,
             // Nobody types this: the account password of an offline app is random and never shown.
-            password: PasswordSource::Plain(format!("{}{}", uuid::Uuid::new_v4(), uuid::Uuid::new_v4())),
+            password: PasswordSource::Plain(format!(
+                "{}{}",
+                uuid::Uuid::new_v4(),
+                uuid::Uuid::new_v4()
+            )),
             session_days: 365,
             cookie_secure: false,
             trust_proxy: false,

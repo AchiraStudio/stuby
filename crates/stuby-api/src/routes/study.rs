@@ -53,7 +53,13 @@ pub async fn study_opportunity(
         .db
         .get_opportunity(id)
         .await
-        .map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "internal_error", e.to_string()))?
+        .map_err(|e| {
+            ApiError::new(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "internal_error",
+                e.to_string(),
+            )
+        })?
         .ok_or_else(|| {
             ApiError::new(
                 StatusCode::NOT_FOUND,
@@ -89,7 +95,13 @@ pub async fn study_opportunity(
         .db
         .create_guideline_study_document(id, now)
         .await
-        .map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "internal_error", e.to_string()))?;
+        .map_err(|e| {
+            ApiError::new(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "internal_error",
+                e.to_string(),
+            )
+        })?;
 
     // 4. Return ready response with generated study items
     Ok((
@@ -123,7 +135,13 @@ pub async fn get_study_document(
             stuby_storage::args![id],
         )
         .await
-        .map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "internal_error", e.to_string()))?
+        .map_err(|e| {
+            ApiError::new(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "internal_error",
+                e.to_string(),
+            )
+        })?
         .ok_or_else(|| {
             ApiError::new(
                 StatusCode::NOT_FOUND,
@@ -132,7 +150,10 @@ pub async fn get_study_document(
             )
         })?;
 
-    let doc_id = row.get("id").and_then(serde_json::Value::as_i64).unwrap_or(id);
+    let doc_id = row
+        .get("id")
+        .and_then(serde_json::Value::as_i64)
+        .unwrap_or(id);
     let title = row
         .get("title")
         .and_then(serde_json::Value::as_str)

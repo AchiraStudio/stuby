@@ -2,8 +2,8 @@ use std::time::Duration;
 
 use serde_json::{Map, Number, Value};
 use sqlx::postgres::{PgArguments, PgConnectOptions, PgPoolOptions, PgRow};
-use sqlx::sqlite::SqlitePool;
 use sqlx::query::Query;
+use sqlx::sqlite::SqlitePool;
 use sqlx::{
     Column, Connection as _, PgConnection, PgPool, Postgres, Row as _, SqlSafeStr, TypeInfo,
 };

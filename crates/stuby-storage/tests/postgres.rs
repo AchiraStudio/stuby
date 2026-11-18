@@ -4,13 +4,13 @@
 //!   cargo run -p stuby-devdb                     # in one terminal; prints TEST_DATABASE_ADMIN_URL
 //!   TEST_DATABASE_ADMIN_URL=... cargo test -p stuby-storage -- --include-ignored
 
+use serde_json::json;
+use sqlx::postgres::PgPoolOptions;
 use stuby_storage::testing::{TestDb, fresh_db};
 use stuby_storage::{
     Arg, CreateOpportunityInput, Db, OpportunityFilter, ProfileFilter, SessionStore,
     UpdateOpportunityInput, UpsertProfileInput, Uuid, args, ensure_owner, migrate,
 };
-use serde_json::json;
-use sqlx::postgres::PgPoolOptions;
 
 const IGNORE: &str = "needs Postgres: cargo run -p stuby-devdb";
 
@@ -620,7 +620,10 @@ async fn opportunities_rls_enforces_admin_write_and_public_read() {
             args![],
         )
         .await;
-    assert!(invalid_category.is_err(), "must reject category outside competition/scholarship");
+    assert!(
+        invalid_category.is_err(),
+        "must reject category outside competition/scholarship"
+    );
 
     admin_db.close().await;
     student_db.close().await;
@@ -663,7 +666,10 @@ async fn tracked_opportunities_enforces_tenant_isolation_and_lifecycle() {
         .rows("SELECT * FROM tracked_opportunities", args![])
         .await
         .unwrap();
-    assert!(b_rows.is_empty(), "Student B must not see Student A's tracked opportunities");
+    assert!(
+        b_rows.is_empty(),
+        "Student B must not see Student A's tracked opportunities"
+    );
 
     // Student B cannot update Student A's tracking row.
     let b_update = db
@@ -673,14 +679,23 @@ async fn tracked_opportunities_enforces_tenant_isolation_and_lifecycle() {
         )
         .await
         .unwrap();
-    assert_eq!(b_update, 0, "Student B must affect 0 rows on Student A's tracker");
+    assert_eq!(
+        b_update, 0,
+        "Student B must affect 0 rows on Student A's tracker"
+    );
 
     // Student B cannot delete Student A's tracking row.
     let b_delete = db
-        .run("DELETE FROM tracked_opportunities WHERE id = $1", args![track_a])
+        .run(
+            "DELETE FROM tracked_opportunities WHERE id = $1",
+            args![track_a],
+        )
         .await
         .unwrap();
-    assert_eq!(b_delete, 0, "Student B must affect 0 rows when deleting Student A's tracker");
+    assert_eq!(
+        b_delete, 0,
+        "Student B must affect 0 rows when deleting Student A's tracker"
+    );
 
     // Student B can track the SAME opportunity independently.
     let track_b = db
@@ -717,7 +732,10 @@ async fn tracked_opportunities_enforces_tenant_isolation_and_lifecycle() {
     assert_eq!(up_applied, 1);
 
     let row_applied = da
-        .row("SELECT status, applied_at, completed_at FROM tracked_opportunities WHERE id = $1", args![track_a])
+        .row(
+            "SELECT status, applied_at, completed_at FROM tracked_opportunities WHERE id = $1",
+            args![track_a],
+        )
         .await
         .unwrap()
         .unwrap();
@@ -737,7 +755,10 @@ async fn tracked_opportunities_enforces_tenant_isolation_and_lifecycle() {
     assert_eq!(up_done, 1);
 
     let row_done = da
-        .row("SELECT status, applied_at, completed_at FROM tracked_opportunities WHERE id = $1", args![track_a])
+        .row(
+            "SELECT status, applied_at, completed_at FROM tracked_opportunities WHERE id = $1",
+            args![track_a],
+        )
         .await
         .unwrap()
         .unwrap();
@@ -751,7 +772,10 @@ async fn tracked_opportunities_enforces_tenant_isolation_and_lifecycle() {
             args![track_a],
         )
         .await;
-    assert!(bad_status.is_err(), "must reject status not in Saved, Applied, Done");
+    assert!(
+        bad_status.is_err(),
+        "must reject status not in Saved, Applied, Done"
+    );
 
     // Duplicate tracking of same opportunity by same user fails unique constraint.
     let dup = da
@@ -760,7 +784,10 @@ async fn tracked_opportunities_enforces_tenant_isolation_and_lifecycle() {
             args![opp_id],
         )
         .await;
-    assert!(dup.is_err(), "duplicate tracking must be rejected by unique constraint");
+    assert!(
+        dup.is_err(),
+        "duplicate tracking must be rejected by unique constraint"
+    );
 
     admin_db.close().await;
     da.close().await;
@@ -847,7 +874,10 @@ async fn peer_profiles_enforces_public_read_and_owner_only_mutation() {
         )
         .await
         .unwrap();
-    assert_eq!(b_update, 0, "Student B must affect 0 rows when attempting to update Student A profile");
+    assert_eq!(
+        b_update, 0,
+        "Student B must affect 0 rows when attempting to update Student A profile"
+    );
 
     // 5. Student B cannot delete Student A's profile.
     let b_delete = db
@@ -857,7 +887,10 @@ async fn peer_profiles_enforces_public_read_and_owner_only_mutation() {
         )
         .await
         .unwrap();
-    assert_eq!(b_delete, 0, "Student B must affect 0 rows when attempting to delete Student A profile");
+    assert_eq!(
+        b_delete, 0,
+        "Student B must affect 0 rows when attempting to delete Student A profile"
+    );
 
     // 6. Student B cannot forge a profile under Student A's user_id.
     let forged = db
@@ -866,7 +899,10 @@ async fn peer_profiles_enforces_public_read_and_owner_only_mutation() {
             args![student_a.to_string()],
         )
         .await;
-    assert!(forged.is_err(), "must reject inserting profile with another user's UUID");
+    assert!(
+        forged.is_err(),
+        "must reject inserting profile with another user's UUID"
+    );
 
     // 7. Student A can update their own profile (e.g. toggle is_looking_for_team = 0).
     let a_update = da
@@ -932,7 +968,10 @@ async fn opportunities_and_profiles_values_round_trip_with_row() {
 
     assert_eq!(opp_row["title"], "Lomba Karya Tulis Ilmiah 2026");
     assert_eq!(opp_row["category"], "competition");
-    assert_eq!(opp_row["target_majors"], json!(["Biologi", "Kimia", "Farmasi"]));
+    assert_eq!(
+        opp_row["target_majors"],
+        json!(["Biologi", "Kimia", "Farmasi"])
+    );
     assert_eq!(opp_row["deadline"], json!(1_795_000_000.75));
     assert_eq!(opp_row["is_published"], json!(1));
     assert_eq!(opp_row["reward"], "Uang tunai Rp 25.000.000");
@@ -952,7 +991,10 @@ async fn opportunities_and_profiles_values_round_trip_with_row() {
         .unwrap();
 
     let doc_row = admin_db
-        .row("SELECT id, title, opportunity_id FROM documents WHERE id = $1", args![doc_id])
+        .row(
+            "SELECT id, title, opportunity_id FROM documents WHERE id = $1",
+            args![doc_id],
+        )
         .await
         .unwrap()
         .unwrap();
@@ -965,11 +1007,17 @@ async fn opportunities_and_profiles_values_round_trip_with_row() {
         .unwrap();
 
     let doc_after = admin_db
-        .row("SELECT opportunity_id FROM documents WHERE id = $1", args![doc_id])
+        .row(
+            "SELECT opportunity_id FROM documents WHERE id = $1",
+            args![doc_id],
+        )
         .await
         .unwrap()
         .unwrap();
-    assert!(doc_after["opportunity_id"].is_null(), "opportunity_id must be SET NULL on delete");
+    assert!(
+        doc_after["opportunity_id"].is_null(),
+        "opportunity_id must be SET NULL on delete"
+    );
 
     // 3. Verify Peer Profile JSONB Object (contact_info) and Nullable fields.
     student_db
@@ -991,7 +1039,10 @@ async fn opportunities_and_profiles_values_round_trip_with_row() {
         .unwrap();
 
     let prof_row = student_db
-        .row("SELECT * FROM peer_profiles WHERE full_name = 'Rian Hidayat'", args![])
+        .row(
+            "SELECT * FROM peer_profiles WHERE full_name = 'Rian Hidayat'",
+            args![],
+        )
         .await
         .unwrap()
         .unwrap();
@@ -999,7 +1050,10 @@ async fn opportunities_and_profiles_values_round_trip_with_row() {
     assert!(prof_row["bio"].is_null());
     assert_eq!(prof_row["academic_interests"], json!([]));
     assert_eq!(prof_row["skills"], json!(["Embedded Systems", "IoT"]));
-    assert_eq!(prof_row["contact_info"], json!({"email": "rian@kampus.ac.id"}));
+    assert_eq!(
+        prof_row["contact_info"],
+        json!({"email": "rian@kampus.ac.id"})
+    );
     assert_eq!(prof_row["is_looking_for_team"], json!(1));
 
     admin_db.close().await;
@@ -1047,7 +1101,10 @@ async fn storage_models_and_queries_exercise_all_methods() {
     // 2. Get opportunity
     let fetched = student_db.get_opportunity(opp_id).await.unwrap().unwrap();
     assert_eq!(fetched.title, "Hackathon Nasional 2026");
-    assert_eq!(fetched.target_majors, vec!["Informatika", "Sistem Informasi"]);
+    assert_eq!(
+        fetched.target_majors,
+        vec!["Informatika", "Sistem Informasi"]
+    );
     assert_eq!(fetched.is_published, 1);
 
     // 3. List opportunities with filter

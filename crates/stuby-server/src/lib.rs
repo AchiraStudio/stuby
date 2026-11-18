@@ -17,12 +17,12 @@ use std::str::FromStr;
 use std::sync::Arc;
 
 use anyhow::Context;
+pub use config::{Config, ConfigError, PasswordSource};
+pub use stuby_api::Assets;
 use stuby_api::auth::{Auth, LocalLogin, LoginLimiter};
 use stuby_api::{ApiState, router};
 use stuby_application::{App, AppConfig, jobs};
 use stuby_storage::{Db, PgConnectOptions, SessionStore, ensure_owner, migrate};
-pub use config::{Config, ConfigError, PasswordSource};
-pub use stuby_api::Assets;
 use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
 
@@ -56,8 +56,7 @@ impl Server {
         } else {
             // Migrate with the admin login when one is configured, then run as the restricted role.
             if let Some(admin_url) = &config.database_admin_url {
-                let admin =
-                    PgConnectOptions::from_str(admin_url).context("DATABASE_ADMIN_URL")?;
+                let admin = PgConnectOptions::from_str(admin_url).context("DATABASE_ADMIN_URL")?;
                 migrate(admin).await.context("migrasi database gagal")?;
                 tracing::info!("database migrations are up to date");
             }

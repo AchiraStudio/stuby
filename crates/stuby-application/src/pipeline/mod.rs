@@ -2,9 +2,9 @@
 //! grading, explanations. (Legacy `pipeline.py`.) AI-backed parts are filled in as the provider
 //! layer lands; until then they fail with a clear message instead of silently doing nothing.
 
+use serde_json::{Value, json};
 use stuby_core::grading;
 use stuby_storage::args;
-use serde_json::{Value, json};
 
 use crate::app::App;
 use crate::error::{AppError, HResult};

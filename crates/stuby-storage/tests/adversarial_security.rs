@@ -3,13 +3,13 @@
 //! Evaluates RLS policies, multi-tenant isolation, spoofing vectors, draft leaks,
 //! privilege escalation attempts, constraint invariants, and boundary conditions.
 
-use stuby_storage::testing::{TestDb, fresh_db};
-use stuby_storage::{
-    CreateOpportunityInput, Db, OpportunityFilter,
-    UpdateOpportunityInput, UpsertProfileInput, Uuid, args, ensure_owner,
-};
 use serde_json::json;
 use sqlx::postgres::PgPoolOptions;
+use stuby_storage::testing::{TestDb, fresh_db};
+use stuby_storage::{
+    CreateOpportunityInput, Db, OpportunityFilter, UpdateOpportunityInput, UpsertProfileInput,
+    Uuid, args, ensure_owner,
+};
 
 const IGNORE: &str = "needs Postgres: cargo run -p stuby-devdb";
 
@@ -188,7 +188,10 @@ async fn test_adversarial_opportunity_tampering_by_student() {
 
     // Verify opportunity still exists in database.
     let still_exists = admin_db.get_opportunity(opp_id).await.unwrap();
-    assert!(still_exists.is_some(), "Opportunity must not have been deleted");
+    assert!(
+        still_exists.is_some(),
+        "Opportunity must not have been deleted"
+    );
 
     admin_db.close().await;
     student_db.close().await;
@@ -292,7 +295,10 @@ async fn test_adversarial_draft_opportunity_leakage_and_side_channels() {
 
     // Probe 2.4: Direct SQL query by student for draft opportunity returns 0 rows.
     let direct_row = student_db
-        .row("SELECT title, reward FROM opportunities WHERE id = $1", args![draft_id])
+        .row(
+            "SELECT title, reward FROM opportunities WHERE id = $1",
+            args![draft_id],
+        )
         .await
         .unwrap();
     assert!(
@@ -302,7 +308,11 @@ async fn test_adversarial_draft_opportunity_leakage_and_side_channels() {
 
     // Probe 2.5: Aggregation side-channel test: COUNT(*) WHERE is_published = 0 must be 0 for student.
     let draft_count = student_db
-        .scalar_i64("SELECT count(*) FROM opportunities WHERE is_published = 0", args![], -1)
+        .scalar_i64(
+            "SELECT count(*) FROM opportunities WHERE is_published = 0",
+            args![],
+            -1,
+        )
         .await
         .unwrap();
     assert_eq!(
@@ -311,7 +321,9 @@ async fn test_adversarial_draft_opportunity_leakage_and_side_channels() {
     );
 
     // Probe 2.6: Side-channel: Student attempting create_guideline_study_document on draft must fail.
-    let study_doc_result = student_db.create_guideline_study_document(draft_id, now).await;
+    let study_doc_result = student_db
+        .create_guideline_study_document(draft_id, now)
+        .await;
     assert!(
         study_doc_result.is_err(),
         "Creating study document from draft opportunity must fail because opportunity is not found"
@@ -326,7 +338,10 @@ async fn test_adversarial_draft_opportunity_leakage_and_side_channels() {
 
     // The student's tracked list uses INNER JOIN with opportunities (which is RLS filtered).
     // Therefore, the draft item must be absent from tracked opportunities list!
-    let tracked_items = student_db.list_tracked_opportunities(None, now).await.unwrap();
+    let tracked_items = student_db
+        .list_tracked_opportunities(None, now)
+        .await
+        .unwrap();
     assert!(
         tracked_items.iter().all(|t| t.opportunity_id != draft_id),
         "Tracked list must not leak draft opportunity details via JOIN"
@@ -419,7 +434,10 @@ async fn test_adversarial_tracked_opportunities_isolation_and_spoofing() {
         .unwrap();
 
     // Probe 3.1: Bob tries to read Alice's tracked row by ID.
-    let bob_read = db.get_tracked_opportunity(alice_track_id, now).await.unwrap();
+    let bob_read = db
+        .get_tracked_opportunity(alice_track_id, now)
+        .await
+        .unwrap();
     assert!(
         bob_read.is_none(),
         "Bob must not be able to read Alice's tracked opportunity"
@@ -452,12 +470,19 @@ async fn test_adversarial_tracked_opportunities_isolation_and_spoofing() {
     );
 
     // Verify Alice's notes remain untouched.
-    let alice_read = da.get_tracked_opportunity(alice_track_id, now).await.unwrap().unwrap();
+    let alice_read = da
+        .get_tracked_opportunity(alice_track_id, now)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(alice_read.notes.as_deref(), Some("Catatan rahasia Alice"));
 
     // Probe 3.4: Bob tries to DELETE Alice's tracked opportunity.
     let bob_delete = db
-        .run("DELETE FROM tracked_opportunities WHERE id = $1", args![alice_track_id])
+        .run(
+            "DELETE FROM tracked_opportunities WHERE id = $1",
+            args![alice_track_id],
+        )
         .await
         .unwrap();
     assert_eq!(
@@ -536,7 +561,11 @@ async fn test_adversarial_peer_profiles_isolation_and_spoofing() {
         .unwrap();
 
     // Directory readability: Dave can find Charlie in the teammate directory (public by contract).
-    let dir = db.get_profile_by_id(charlie_prof_id).await.unwrap().unwrap();
+    let dir = db
+        .get_profile_by_id(charlie_prof_id)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(dir.full_name, "Charlie Pratama");
 
     // Probe 4.1: Dave tries to UPDATE Charlie's profile by ID.
@@ -572,7 +601,10 @@ async fn test_adversarial_peer_profiles_isolation_and_spoofing() {
 
     // Probe 4.3: Dave tries to DELETE Charlie's profile.
     let dave_delete = db
-        .run("DELETE FROM peer_profiles WHERE id = $1", args![charlie_prof_id])
+        .run(
+            "DELETE FROM peer_profiles WHERE id = $1",
+            args![charlie_prof_id],
+        )
         .await
         .unwrap();
     assert_eq!(
@@ -707,7 +739,10 @@ async fn test_adversarial_unauthenticated_connection_isolation() {
         .fetch_one(&unauth_pool)
         .await
         .unwrap();
-    assert_eq!(pub_visible, 1, "Published opportunities must be publicly readable");
+    assert_eq!(
+        pub_visible, 1,
+        "Published opportunities must be publicly readable"
+    );
 
     // Draft opportunity is INVISIBLE (count = 0).
     let draft_visible: i64 = sqlx::query_scalar("SELECT count(*) FROM opportunities WHERE id = $1")
@@ -715,7 +750,10 @@ async fn test_adversarial_unauthenticated_connection_isolation() {
         .fetch_one(&unauth_pool)
         .await
         .unwrap();
-    assert_eq!(draft_visible, 0, "Draft opportunities must be hidden from unauthenticated callers");
+    assert_eq!(
+        draft_visible, 0,
+        "Draft opportunities must be hidden from unauthenticated callers"
+    );
 
     // Probe 5.2: Unauthenticated INSERT into opportunities must FAIL.
     let unauth_insert = sqlx::query(
@@ -752,11 +790,10 @@ async fn test_adversarial_unauthenticated_connection_isolation() {
     );
 
     // Probe 5.5: Unauthenticated insert into peer_profiles must FAIL.
-    let unauth_prof_insert = sqlx::query(
-        "INSERT INTO peer_profiles (full_name, major) VALUES ('Ghost', 'Unknown')",
-    )
-    .execute(&unauth_pool)
-    .await;
+    let unauth_prof_insert =
+        sqlx::query("INSERT INTO peer_profiles (full_name, major) VALUES ('Ghost', 'Unknown')")
+            .execute(&unauth_pool)
+            .await;
     assert!(
         unauth_prof_insert.is_err(),
         "Unauthenticated insert into peer_profiles must fail"
@@ -950,38 +987,71 @@ async fn test_adversarial_deadline_bva_and_reminder_suppression() {
     // BVA Point 1: 10 seconds before deadline (now < deadline)
     // -> remind = true, is_overdue = false, countdown_seconds = 10.0
     let t1 = deadline - 10.0;
-    let item1 = student_db.get_tracked_opportunity(track_id, t1).await.unwrap().unwrap();
+    let item1 = student_db
+        .get_tracked_opportunity(track_id, t1)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(item1.status, "Saved");
     assert!(!item1.is_overdue);
-    assert!(item1.remind, "Saved and before deadline must have remind = true");
+    assert!(
+        item1.remind,
+        "Saved and before deadline must have remind = true"
+    );
     assert!((item1.countdown_seconds - 10.0).abs() < 1e-6);
 
     // BVA Point 2: Exact deadline instant (now == deadline)
     // -> remind = true, is_overdue = false, countdown_seconds = 0.0
-    let item2 = student_db.get_tracked_opportunity(track_id, deadline).await.unwrap().unwrap();
+    let item2 = student_db
+        .get_tracked_opportunity(track_id, deadline)
+        .await
+        .unwrap()
+        .unwrap();
     assert!(!item2.is_overdue);
-    assert!(item2.remind, "At exact deadline instant, remind must still be true");
+    assert!(
+        item2.remind,
+        "At exact deadline instant, remind must still be true"
+    );
     assert_eq!(item2.countdown_seconds, 0.0);
 
     // BVA Point 3: Just past deadline (now == deadline + 0.001s)
     // -> is_overdue = true, remind = false (overdue suppresses reminder!)
     let t3 = deadline + 0.001;
-    let item3 = student_db.get_tracked_opportunity(track_id, t3).await.unwrap().unwrap();
+    let item3 = student_db
+        .get_tracked_opportunity(track_id, t3)
+        .await
+        .unwrap()
+        .unwrap();
     assert!(item3.is_overdue);
-    assert!(!item3.remind, "Overdue item must strictly suppress reminders");
+    assert!(
+        !item3.remind,
+        "Overdue item must strictly suppress reminders"
+    );
     assert!(item3.countdown_seconds < 0.0);
 
     // BVA Point 4: Lifecycle transition Saved -> Applied before deadline
     // -> remind = false (suppressed!), applied_at is set
     let applied_time = deadline - 5.0;
     student_db
-        .update_tracked_status(track_id, "Applied", Some("Submitted proposal"), applied_time)
+        .update_tracked_status(
+            track_id,
+            "Applied",
+            Some("Submitted proposal"),
+            applied_time,
+        )
         .await
         .unwrap();
 
-    let item4 = student_db.get_tracked_opportunity(track_id, applied_time).await.unwrap().unwrap();
+    let item4 = student_db
+        .get_tracked_opportunity(track_id, applied_time)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(item4.status, "Applied");
-    assert!(!item4.remind, "Applied status must STRICTLY suppress reminders even before deadline");
+    assert!(
+        !item4.remind,
+        "Applied status must STRICTLY suppress reminders even before deadline"
+    );
     assert_eq!(item4.applied_at, Some(applied_time));
     assert!(item4.completed_at.is_none());
 
@@ -993,9 +1063,16 @@ async fn test_adversarial_deadline_bva_and_reminder_suppression() {
         .await
         .unwrap();
 
-    let item5 = student_db.get_tracked_opportunity(track_id, done_time).await.unwrap().unwrap();
+    let item5 = student_db
+        .get_tracked_opportunity(track_id, done_time)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(item5.status, "Done");
-    assert!(!item5.remind, "Done status must STRICTLY suppress reminders");
+    assert!(
+        !item5.remind,
+        "Done status must STRICTLY suppress reminders"
+    );
     assert_eq!(item5.completed_at, Some(done_time));
 
     // BVA Point 6: Reverting back to Saved (e.g. user resets tracking status)
@@ -1005,11 +1082,24 @@ async fn test_adversarial_deadline_bva_and_reminder_suppression() {
         .await
         .unwrap();
 
-    let item6 = student_db.get_tracked_opportunity(track_id, t1).await.unwrap().unwrap();
+    let item6 = student_db
+        .get_tracked_opportunity(track_id, t1)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(item6.status, "Saved");
-    assert!(item6.applied_at.is_none(), "Reverting to Saved must clear applied_at");
-    assert!(item6.completed_at.is_none(), "Reverting to Saved must clear completed_at");
-    assert!(item6.remind, "Reverting to Saved before deadline must restore reminder");
+    assert!(
+        item6.applied_at.is_none(),
+        "Reverting to Saved must clear applied_at"
+    );
+    assert!(
+        item6.completed_at.is_none(),
+        "Reverting to Saved must clear completed_at"
+    );
+    assert!(
+        item6.remind,
+        "Reverting to Saved before deadline must restore reminder"
+    );
 
     admin_db.close().await;
     student_db.close().await;

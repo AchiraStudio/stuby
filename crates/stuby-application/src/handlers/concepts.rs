@@ -1,8 +1,8 @@
 //! Concepts ("istilah"): seeded from a document's `key_concepts`, the basis of mastery and cards.
 //! (Legacy `concepts.py`; `concepts_expand` needs the AI layer and is not ported yet.)
 
-use stuby_storage::{Row, args};
 use serde_json::{Value, json};
+use stuby_storage::{Row, args};
 
 use super::documents::doc_ids;
 use crate::app::App;

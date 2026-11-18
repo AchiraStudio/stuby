@@ -29,9 +29,7 @@ pub use opportunities::{
 };
 pub use profiles::{PeerProfile, ProfileFilter, UpsertProfileInput};
 pub use sessions::SessionStore;
-pub use tracking::{
-    OpportunitySummary, TrackedOpportunityWithDetails, TrackingStatus,
-};
+pub use tracking::{OpportunitySummary, TrackedOpportunityWithDetails, TrackingStatus};
 
 pub use sqlx::postgres::PgConnectOptions;
 pub use uuid::Uuid;

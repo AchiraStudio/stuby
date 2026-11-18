@@ -1,7 +1,7 @@
 //! Convenience accessors for [`stuby_storage::Row`] (a JSON object).
 
-use stuby_storage::Row;
 use serde_json::Value;
+use stuby_storage::Row;
 
 #[must_use]
 pub fn str_of<'a>(row: &'a Row, key: &str) -> Option<&'a str> {

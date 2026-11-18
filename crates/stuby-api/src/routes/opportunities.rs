@@ -5,8 +5,10 @@ use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::routing::get;
 use axum::{Json, Router};
-use stuby_storage::{CreateOpportunityInput, Opportunity, OpportunityFilter, UpdateOpportunityInput};
 use serde::{Deserialize, Serialize};
+use stuby_storage::{
+    CreateOpportunityInput, Opportunity, OpportunityFilter, UpdateOpportunityInput,
+};
 
 use crate::error::ApiError;
 use crate::routes::auth_extract::OptionalAuthUser;
@@ -110,9 +112,18 @@ pub async fn list_opportunities(
 
     let filter = OpportunityFilter {
         category: query.category.map(|c| c.trim().to_lowercase()),
-        major: query.major.map(|m| m.trim().to_string()).filter(|m| !m.is_empty()),
-        search: query.search.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()),
-        status: query.status.map(|s| s.trim().to_lowercase()).filter(|s| !s.is_empty()),
+        major: query
+            .major
+            .map(|m| m.trim().to_string())
+            .filter(|m| !m.is_empty()),
+        search: query
+            .search
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty()),
+        status: query
+            .status
+            .map(|s| s.trim().to_lowercase())
+            .filter(|s| !s.is_empty()),
         is_published,
         now: stuby_application::util::now(),
         limit: query.limit,
@@ -124,7 +135,13 @@ pub async fn list_opportunities(
         .db
         .list_opportunities(&filter)
         .await
-        .map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "internal_error", e.to_string()))?;
+        .map_err(|e| {
+            ApiError::new(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "internal_error",
+                e.to_string(),
+            )
+        })?;
 
     Ok(Json(OpportunitiesResponse { opportunities }))
 }
@@ -141,9 +158,19 @@ pub async fn get_opportunity(
         .db
         .get_opportunity(id)
         .await
-        .map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "internal_error", e.to_string()))?
+        .map_err(|e| {
+            ApiError::new(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "internal_error",
+                e.to_string(),
+            )
+        })?
         .ok_or_else(|| {
-            ApiError::new(StatusCode::NOT_FOUND, "not_found", "Peluang tidak ditemukan.")
+            ApiError::new(
+                StatusCode::NOT_FOUND,
+                "not_found",
+                "Peluang tidak ditemukan.",
+            )
         })?;
 
     if opp.is_published == 0 && !is_admin {
@@ -219,14 +246,26 @@ pub async fn create_opportunity(
         .db
         .create_opportunity(&input, creator_id, now)
         .await
-        .map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "internal_error", e.to_string()))?;
+        .map_err(|e| {
+            ApiError::new(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "internal_error",
+                e.to_string(),
+            )
+        })?;
 
     let opp = state
         .app
         .db
         .get_opportunity(new_id)
         .await
-        .map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "internal_error", e.to_string()))?
+        .map_err(|e| {
+            ApiError::new(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "internal_error",
+                e.to_string(),
+            )
+        })?
         .ok_or_else(|| {
             ApiError::new(
                 StatusCode::INTERNAL_SERVER_ERROR,
@@ -235,7 +274,10 @@ pub async fn create_opportunity(
             )
         })?;
 
-    Ok((StatusCode::CREATED, Json(OpportunityResponse { opportunity: opp })))
+    Ok((
+        StatusCode::CREATED,
+        Json(OpportunityResponse { opportunity: opp }),
+    ))
 }
 
 pub async fn update_opportunity(
@@ -253,12 +295,13 @@ pub async fn update_opportunity(
         ));
     }
 
-    let existing = state
-        .app
-        .db
-        .get_opportunity(id)
-        .await
-        .map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "internal_error", e.to_string()))?;
+    let existing = state.app.db.get_opportunity(id).await.map_err(|e| {
+        ApiError::new(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "internal_error",
+            e.to_string(),
+        )
+    })?;
     if existing.is_none() {
         return Err(ApiError::new(
             StatusCode::NOT_FOUND,
@@ -307,17 +350,37 @@ pub async fn update_opportunity(
         .db
         .update_opportunity(id, &input, now)
         .await
-        .map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "internal_error", e.to_string()))?;
+        .map_err(|e| {
+            ApiError::new(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "internal_error",
+                e.to_string(),
+            )
+        })?;
 
     let updated = state
         .app
         .db
         .get_opportunity(id)
         .await
-        .map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "internal_error", e.to_string()))?
-        .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "not_found", "Peluang tidak ditemukan."))?;
+        .map_err(|e| {
+            ApiError::new(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "internal_error",
+                e.to_string(),
+            )
+        })?
+        .ok_or_else(|| {
+            ApiError::new(
+                StatusCode::NOT_FOUND,
+                "not_found",
+                "Peluang tidak ditemukan.",
+            )
+        })?;
 
-    Ok(Json(OpportunityResponse { opportunity: updated }))
+    Ok(Json(OpportunityResponse {
+        opportunity: updated,
+    }))
 }
 
 pub async fn delete_opportunity(
@@ -334,12 +397,13 @@ pub async fn delete_opportunity(
         ));
     }
 
-    let existing = state
-        .app
-        .db
-        .get_opportunity(id)
-        .await
-        .map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "internal_error", e.to_string()))?;
+    let existing = state.app.db.get_opportunity(id).await.map_err(|e| {
+        ApiError::new(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "internal_error",
+            e.to_string(),
+        )
+    })?;
     if existing.is_none() {
         return Err(ApiError::new(
             StatusCode::NOT_FOUND,
@@ -348,12 +412,13 @@ pub async fn delete_opportunity(
         ));
     }
 
-    state
-        .app
-        .db
-        .delete_opportunity(id)
-        .await
-        .map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "internal_error", e.to_string()))?;
+    state.app.db.delete_opportunity(id).await.map_err(|e| {
+        ApiError::new(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "internal_error",
+            e.to_string(),
+        )
+    })?;
 
     Ok(Json(DeleteResponse { ok: true }))
 }

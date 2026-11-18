@@ -46,17 +46,40 @@ impl PeerProfile {
 
         Ok(Self {
             id: row.get("id").and_then(Value::as_i64).unwrap_or_default(),
-            user_id: row.get("user_uuid").and_then(Value::as_str).map(str::to_owned),
-            full_name: row.get("full_name").and_then(Value::as_str).unwrap_or_default().to_owned(),
-            major: row.get("major").and_then(Value::as_str).unwrap_or_default().to_owned(),
-            batch_year: row.get("batch_year").and_then(Value::as_i64).map(|y| y as i32),
+            user_id: row
+                .get("user_uuid")
+                .and_then(Value::as_str)
+                .map(str::to_owned),
+            full_name: row
+                .get("full_name")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned(),
+            major: row
+                .get("major")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned(),
+            batch_year: row
+                .get("batch_year")
+                .and_then(Value::as_i64)
+                .map(|y| y as i32),
             bio: row.get("bio").and_then(Value::as_str).map(str::to_owned),
             academic_interests,
             skills,
             contact_info,
-            is_looking_for_team: row.get("is_looking_for_team").and_then(Value::as_i64).unwrap_or(1) as i32,
-            created_at: row.get("created_at").and_then(Value::as_f64).unwrap_or_default(),
-            updated_at: row.get("updated_at").and_then(Value::as_f64).unwrap_or_default(),
+            is_looking_for_team: row
+                .get("is_looking_for_team")
+                .and_then(Value::as_i64)
+                .unwrap_or(1) as i32,
+            created_at: row
+                .get("created_at")
+                .and_then(Value::as_f64)
+                .unwrap_or_default(),
+            updated_at: row
+                .get("updated_at")
+                .and_then(Value::as_f64)
+                .unwrap_or_default(),
         })
     }
 }

@@ -7,10 +7,10 @@
 use std::fs;
 use std::path::PathBuf;
 
-use stuby_core::numeric::{py_round, py_round_ndigits};
-use stuby_core::spaced_repetition::{CardState, sm2};
 use chrono::NaiveDate;
 use serde::Deserialize;
+use stuby_core::numeric::{py_round, py_round_ndigits};
+use stuby_core::spaced_repetition::{CardState, sm2};
 
 fn golden(name: &str) -> Vec<String> {
     let path: PathBuf = [
@@ -178,10 +178,10 @@ fn sm2_matches_python_on_every_golden_case() {
 
 use std::collections::BTreeMap;
 
-use stuby_core::profile::level_info;
-use stuby_core::stats::{self, DayTotals, Totals};
 use chrono_tz::Tz;
 use serde_json::{Value, to_value};
+use stuby_core::profile::level_info;
+use stuby_core::stats::{self, DayTotals, Totals};
 
 fn totals_from(value: &Value) -> Totals {
     let map: BTreeMap<String, DayTotals> =

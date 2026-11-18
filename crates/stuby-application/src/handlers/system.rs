@@ -1,7 +1,7 @@
 //! ping, get_job, settings and subjects (legacy `handlers.py` sections "umum" and "mata pelajaran").
 
-use stuby_storage::args;
 use serde_json::{Value, json};
+use stuby_storage::args;
 
 use crate::app::App;
 use crate::config::STYLES;

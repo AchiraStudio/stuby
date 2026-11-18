@@ -4,11 +4,11 @@
 //!   cargo run -p stuby-devdb
 //!   TEST_DATABASE_ADMIN_URL=... cargo test -p stuby-application -- --include-ignored
 
+use serde_json::{Value, json};
+use sqlx::postgres::PgPoolOptions;
 use stuby_application::{App, AppConfig, dispatch, stats_queries};
 use stuby_storage::testing::{TestDb, fresh_db};
 use stuby_storage::{Db, Uuid, args, ensure_owner};
-use serde_json::{Value, json};
-use sqlx::postgres::PgPoolOptions;
 
 const NEEDS_PG: &str = "needs Postgres: cargo run -p stuby-devdb";
 

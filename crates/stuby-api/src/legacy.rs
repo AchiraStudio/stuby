@@ -15,8 +15,8 @@ use axum::extract::{ConnectInfo, Path, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
-use stuby_application::{AppError, handlers};
 use serde_json::{Value, json};
+use stuby_application::{AppError, handlers};
 
 use crate::auth::{hash_token, new_token};
 use crate::state::ApiState;
@@ -328,7 +328,11 @@ pub async fn embedded_assets(State(state): State<ApiState>, uri: axum::http::Uri
     };
     match assets(wanted) {
         // A missing file must not be answered with the HTML shell.
-        Some((_, mime)) if wanted != "index.html" && !wanted.ends_with(".html") && mime.starts_with("text/html") => {
+        Some((_, mime))
+            if wanted != "index.html"
+                && !wanted.ends_with(".html")
+                && mime.starts_with("text/html") =>
+        {
             (StatusCode::NOT_FOUND, "Not found").into_response()
         }
         Some((bytes, mime)) => ([(header::CONTENT_TYPE, mime)], bytes).into_response(),

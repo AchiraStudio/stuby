@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
-use stuby_storage::Db;
 use serde_json::Value;
+use stuby_storage::Db;
 use tokio::sync::Semaphore;
 
 use crate::config::AppConfig;

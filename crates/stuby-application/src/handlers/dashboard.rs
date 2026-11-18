@@ -2,8 +2,8 @@
 //! (`try_join!`) because with a remote database the page time is the *longest* round trip, not the
 //! sum of all of them.
 
-use stuby_storage::args;
 use serde_json::{Value, json};
+use stuby_storage::args;
 
 use crate::app::App;
 use crate::error::{AppError, HResult};
