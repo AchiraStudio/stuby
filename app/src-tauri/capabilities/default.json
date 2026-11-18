@@ -1,25 +1,11 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Core defaults, plus exactly what the custom title bar needs on the main window: minimize, maximize/restore, close, drag and window theme. No filesystem, shell, dialog or opener access (docs/MIGRATION_PLAN.md section 8). `remote.urls` lets the page served by the Stuby server (the one embedded in the desktop app on a loopback port, or the dev server at :8080) call these window commands; any other origin gets nothing.",
+  "description": "Defaults for the app's own pages only (the splash screen served from the bundle). It has no `remote` block on purpose: the window commands the custom title bar needs are granted at run time, to the single origin the app opens, by `embedded::allow_window_commands` (audit S-07). No filesystem, shell, dialog or opener access.",
   "windows": [
     "main"
   ],
-  "remote": {
-    "urls": [
-      "http://127.0.0.1:*/*",
-      "http://localhost:*/*"
-    ]
-  },
   "permissions": [
-    "core:default",
-    "core:window:allow-minimize",
-    "core:window:allow-toggle-maximize",
-    "core:window:allow-close",
-    "core:window:allow-start-dragging",
-    "core:window:allow-set-theme",
-    "core:window:allow-is-maximized",
-    "core:event:allow-listen",
-    "core:webview:allow-internal-toggle-devtools"
+    "core:default"
   ]
 }

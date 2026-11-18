@@ -50,6 +50,18 @@ pub fn open_main_window(
 ) -> Result<(), Box<dyn std::error::Error>> {
     let remote = matches!(app.config().build.frontend_dist, Some(FrontendDist::Url(_)));
     if tauri::is_dev() || remote {
+        // Dev server: it is our own page, so it gets the title-bar commands. A remote server
+        // (the Android shell) gets nothing beyond the defaults.
+        if tauri::is_dev()
+            && let Some(dev_url) = app.config().build.dev_url.clone()
+            && let Some(host) = dev_url.host_str()
+        {
+            let port = dev_url.port_or_known_default().unwrap_or(80);
+            allow_window_commands(
+                app.handle(),
+                &format!("{}://{host}:{port}", dev_url.scheme()),
+            )?;
+        }
         WebviewWindowBuilder::from_config(app.handle(), &window)?.build()?;
         return Ok(());
     }
@@ -123,7 +135,11 @@ async fn boot(
     let _ = tokio::time::timeout(Duration::from_secs(15), splash_loaded).await;
 
     // A fresh random token per launch: only this window knows it, and it works once.
-    let token = format!("{}{}", uuid::Uuid::new_v4().simple(), uuid::Uuid::new_v4().simple());
+    let token = format!(
+        "{}{}",
+        uuid::Uuid::new_v4().simple(),
+        uuid::Uuid::new_v4().simple()
+    );
 
     let server = loop {
         splash(&window, "step", &["\"config\"", "\"done\""]);
@@ -156,7 +172,10 @@ async fn boot(
             splash(
                 &window,
                 "error",
-                &[&json_string("Could not start the server"), &json_string(&e.to_string())],
+                &[
+                    &json_string("Could not start the server"),
+                    &json_string(&e.to_string()),
+                ],
             );
             return;
         }
@@ -173,6 +192,13 @@ async fn boot(
     });
     splash(&window, "step", &["\"server\"", "\"done\""]);
 
+    // Only the origin we are about to open may call the window commands.
+    if let Err(e) = allow_window_commands(
+        window.app_handle(),
+        &format!("http://127.0.0.1:{}", addr.port()),
+    ) {
+        eprintln!("stuby: could not grant window commands: {e}");
+    }
     let url = format!("http://127.0.0.1:{}/api/local-login?t={token}", addr.port());
     // A moment to let the last tick show, then hand over to the app (its own startup screen takes over).
     tokio::time::sleep(Duration::from_millis(250)).await;
@@ -180,6 +206,35 @@ async fn boot(
         &window,
         &format!("window.location.replace({})", json_string(&url)),
     );
+}
+
+/// Window commands the custom title bar needs: minimise, maximise/restore, close, drag and theme.
+const WINDOW_PERMISSIONS: &[&str] = &[
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-close",
+    "core:window:allow-start-dragging",
+    "core:window:allow-set-theme",
+    "core:window:allow-is-maximized",
+    "core:event:allow-listen",
+];
+
+/// Grants the window commands to exactly one origin, e.g. `http://127.0.0.1:47821`, instead of to
+/// every loopback page (audit S-07): another local web server, or a different port, gets nothing.
+/// The devtools toggle is only granted in debug builds.
+fn allow_window_commands(app: &AppHandle, origin: &str) -> tauri::Result<()> {
+    let mut permissions: Vec<&str> = WINDOW_PERMISSIONS.to_vec();
+    if cfg!(debug_assertions) {
+        permissions.push("core:webview:allow-internal-toggle-devtools");
+    }
+    let capability = serde_json::json!({
+        "identifier": "window-commands",
+        "description": "Title-bar window commands for the origin the app opened.",
+        "windows": ["main"],
+        "remote": { "urls": [format!("{origin}/*")] },
+        "permissions": permissions,
+    });
+    app.add_capability(capability.to_string())
 }
 
 fn pick_port() -> u16 {
