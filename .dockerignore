@@ -1,0 +1,17 @@
+.git
+target
+node_modules
+app/node_modules
+app/dist
+app/src-tauri/target
+showcase-web/node_modules
+dist
+data
+chats
+graphify-out
+NEEDUPDATE
+*.zip
+*.patch
+.env
+.env.*
+!.env.example
