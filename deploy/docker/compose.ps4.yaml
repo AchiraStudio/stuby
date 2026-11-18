@@ -1,0 +1,79 @@
+# Stuby on the PS4 (CachyOS, 7.7 GB RAM). Copy to ~/stuby/compose.yaml next to stuby.env.
+#
+#   docker compose up -d                  # Stuby (always on) and the quick tunnel
+#   docker compose --profile ai up -d llama   # start the local model only when needed (2.5 GB)
+#   docker compose stop llama             # and free the memory again
+#
+# Stuby listens on 127.0.0.1:8088 only. Port 8080 belongs to qBittorrent on this host, and nothing
+# but the tunnel / Tailscale Funnel should reach Stuby from outside.
+name: stuby
+services:
+  stuby:
+    build:
+      context: ./src
+      dockerfile: deploy/docker/Dockerfile
+    image: stuby:local
+    env_file: stuby.env
+    ports:
+      - "127.0.0.1:8088:8080"
+    volumes:
+      - stuby-files:/var/lib/stuby/files
+    mem_limit: 512m
+    memswap_limit: 512m
+    cpuset: "4-7"
+    pids_limit: 256
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    networks: [stuby]
+
+  llama:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    # Local model for short, structured AI jobs (OpenAI-compatible: /v1/chat/completions, /v1/models).
+    # On demand only: it is in the `ai` profile and never restarts by itself.
+    profiles: ["ai"]
+    command:
+      - -m
+      - /models/Qwen3-1.7B-Q4_K_M.gguf
+      - --alias
+      - stuby-local
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8081"
+      - -c
+      - "4096"
+      - -t
+      - "4"
+      - -np
+      - "1"
+      - --jinja
+      - --chat-template-kwargs
+      - '{"enable_thinking":false}'
+    volumes:
+      - /home/ps4/ai/models:/models:ro
+    ports:
+      - "127.0.0.1:8081:8081"
+    mem_limit: 2500m
+    memswap_limit: 2500m
+    cpuset: "4-7"
+    restart: "no"
+    networks: [stuby]
+
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    # Stopgap: a random https://<name>.trycloudflare.com URL that changes on every start. Replaced
+    # by Tailscale Funnel; remove this service then.
+    command: tunnel --no-autoupdate --url http://stuby:8080
+    mem_limit: 128m
+    restart: unless-stopped
+    networks: [stuby]
+
+volumes:
+  stuby-files:
+
+networks:
+  stuby:
