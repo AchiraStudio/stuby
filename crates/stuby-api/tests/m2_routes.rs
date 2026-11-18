@@ -65,7 +65,7 @@ fn build_req(
 // =========================================================================
 
 #[tokio::test]
-#[ignore = "needs Postgres: cargo run -p stuby-devdb"]
+#[ignore = "needs Postgres and STALE: still sends the forged headers P0-1 removed; port to session cookies"]
 async fn test_opportunities_admin_guard_and_crud() {
     let t = fresh_db().await;
     let owner = ensure_owner(t.app.clone()).await.expect("owner");
@@ -200,7 +200,7 @@ async fn test_opportunities_admin_guard_and_crud() {
 // =========================================================================
 
 #[tokio::test]
-#[ignore = "needs Postgres: cargo run -p stuby-devdb"]
+#[ignore = "needs Postgres and STALE: still sends the forged headers P0-1 removed; port to session cookies"]
 async fn test_tracking_lifecycle_transitions_and_reminders() {
     let t = fresh_db().await;
     let owner = ensure_owner(t.app.clone()).await.expect("owner");
@@ -355,7 +355,7 @@ async fn test_tracking_lifecycle_transitions_and_reminders() {
 // =========================================================================
 
 #[tokio::test]
-#[ignore = "needs Postgres: cargo run -p stuby-devdb"]
+#[ignore = "needs Postgres and STALE: still sends the forged headers P0-1 removed; port to session cookies"]
 async fn test_profiles_auto_init_and_boundaries() {
     let t = fresh_db().await;
     let owner = ensure_owner(t.app.clone()).await.expect("owner");
@@ -469,7 +469,7 @@ async fn test_profiles_auto_init_and_boundaries() {
 // =========================================================================
 
 #[tokio::test]
-#[ignore = "needs Postgres: cargo run -p stuby-devdb"]
+#[ignore = "needs Postgres and STALE: still sends the forged headers P0-1 removed; port to session cookies"]
 async fn test_study_pipeline_guideline_hook_and_document() {
     let t = fresh_db().await;
     let owner = ensure_owner(t.app.clone()).await.expect("owner");
