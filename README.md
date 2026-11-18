@@ -129,7 +129,7 @@ Serve the web client from the server: `npm run build:standalone` in `app/`, then
 | `TIMEZONE`, `DAY_START_HOUR` | Day boundaries for streaks (default `Asia/Jakarta`, `0`). |
 | `COOKIE_SECURE`, `TRUST_PROXY` | Set to `1` behind HTTPS and a reverse proxy. |
 
-The desktop app reads the same settings from `stuby.env` in its config folder (it tells you where on first launch). Details: [`docs/DESKTOP_STANDALONE.md`](docs/DESKTOP_STANDALONE.md), [`docs/LINUX_SERVER_SETUP.md`](docs/LINUX_SERVER_SETUP.md).
+The desktop app reads the same settings from `stuby.env` in its config folder (it tells you where on first launch). Details: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 
 ## Security and privacy
 
@@ -171,7 +171,7 @@ The repository also keeps the original Python/Node implementation (repository ro
 
 ## Documentation
 
-[`docs/ARCHITECTURE_AUDIT.md`](docs/ARCHITECTURE_AUDIT.md) · [`docs/FEATURE_INVENTORY.md`](docs/FEATURE_INVENTORY.md) · [`docs/MIGRATION_PLAN.md`](docs/MIGRATION_PLAN.md) · [`docs/CONTRIBUTING.md`](docs/CONTRIBUTING.md) · [`docs/TECHNICAL_RISKS.md`](docs/TECHNICAL_RISKS.md) · [`design.md`](design.md) · [`CHANGELOG.md`](CHANGELOG.md)
+[`plan.md`](plan.md) · [`docs/README.md`](docs/README.md) (index) · [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · [`docs/FEATURES.md`](docs/FEATURES.md) · [`docs/SECURITY.md`](docs/SECURITY.md) · [`docs/CONTRIBUTING.md`](docs/CONTRIBUTING.md) · [`design.md`](design.md) · [`CHANGELOG.md`](CHANGELOG.md)
 
 ## License
 
