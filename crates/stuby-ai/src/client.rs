@@ -29,7 +29,8 @@ pub struct LlmConfig {
 impl Default for LlmConfig {
     fn default() -> Self {
         Self {
-            base_url: "http://20.239.192.10:9000".to_owned(),
+            // No baked-in address (audit P0-5): the base URL must come from configuration.
+            base_url: String::new(),
             api_token: String::new(),
             timeout: Duration::from_secs(340),
             concurrency: 2,
@@ -144,8 +145,50 @@ pub struct Llm {
     latency: Mutex<VecDeque<Latency>>,
 }
 
+/// Whether `STUBY_ALLOW_INSECURE_AI=1` lets plain `http://` through to a non-local host.
+fn insecure_allowed() -> bool {
+    std::env::var("STUBY_ALLOW_INSECURE_AI").is_ok_and(|v| v == "1")
+}
+
+/// Checks a model endpoint: it must be set, `https://`, or `http://` to this machine / a private
+/// network (the PS4's llama.cpp), unless `allow_insecure` is set. The bearer token is sent on every
+/// request, so a plain-HTTP public address would leak it.
+pub fn validate_base_url(url: &str, allow_insecure: bool) -> Result<(), LlmError> {
+    let url = url.trim();
+    if url.is_empty() {
+        return Err(LlmError::new(
+            "Alamat layanan AI belum diatur (base_url kosong)",
+        ));
+    }
+    if url.starts_with("https://") || allow_insecure {
+        return Ok(());
+    }
+    let Some(rest) = url.strip_prefix("http://") else {
+        return Err(LlmError::new("Alamat layanan AI harus diawali https://"));
+    };
+    let host = match rest.strip_prefix('[') {
+        Some(v6) => v6.split(']').next().unwrap_or_default(),
+        None => rest.split(['/', ':']).next().unwrap_or_default(),
+    };
+    let private = host == "localhost"
+        || host
+            .parse::<std::net::Ipv4Addr>()
+            .is_ok_and(|ip| ip.is_loopback() || ip.is_private() || ip.is_link_local())
+        || host
+            .parse::<std::net::Ipv6Addr>()
+            .is_ok_and(|ip| ip.is_loopback());
+    if private {
+        Ok(())
+    } else {
+        Err(LlmError::new(
+            "Layanan AI di luar jaringan lokal harus memakai https:// (atau set STUBY_ALLOW_INSECURE_AI=1)",
+        ))
+    }
+}
+
 impl Llm {
     pub fn new(cfg: LlmConfig) -> Result<Self, LlmError> {
+        validate_base_url(&cfg.base_url, insecure_allowed())?;
         let http = reqwest::Client::builder()
             .connect_timeout(Duration::from_secs(15))
             .read_timeout(cfg.timeout)
@@ -1017,5 +1060,42 @@ fn classify(e: &reqwest::Error) -> &'static str {
         "DecodeError"
     } else {
         "RequestException"
+    }
+}
+
+#[cfg(test)]
+mod base_url_tests {
+    use super::validate_base_url;
+
+    #[test]
+    fn empty_is_rejected() {
+        assert!(validate_base_url("", false).is_err());
+        assert!(validate_base_url("   ", true).is_err());
+    }
+
+    #[test]
+    fn https_always_ok() {
+        assert!(validate_base_url("https://ai.example.com/v1", false).is_ok());
+    }
+
+    #[test]
+    fn plain_http_only_for_local_hosts() {
+        for ok in [
+            "http://127.0.0.1:8081",
+            "http://localhost:8081",
+            "http://192.168.1.200:8081",
+            "http://10.0.0.5",
+            "http://[::1]:8081",
+        ] {
+            assert!(validate_base_url(ok, false).is_ok(), "{ok}");
+        }
+        for bad in ["http://20.239.192.10:9000", "http://example.com", "ftp://x"] {
+            assert!(validate_base_url(bad, false).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn insecure_flag_allows_public_http() {
+        assert!(validate_base_url("http://20.239.192.10:9000", true).is_ok());
     }
 }
