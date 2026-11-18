@@ -1,14 +1,14 @@
 # CI for the Rust + React + Tauri rewrite and the frozen legacy suites.
 #
-# STATUS: written in Stage 1 but NOT yet executed on GitHub (it was authored locally). The commands
-# in each job were run locally on Windows 11 (Rust 1.96, Node 26, Python 3.14); the CI images use
-# different versions, so expect to tune this file on its first run. Action versions are the majors
-# I know of and should be checked.
+# STATUS: NOT yet executed on GitHub (authored locally). The Rust, React and Postgres commands were
+# run locally on Windows 11 (Rust 1.96, Postgres 16 via stuby-devdb) and pass; the macOS and Android
+# jobs below have never run anywhere, so expect to tune them on the first push. Action versions are
+# the majors I know of and should be checked.
 name: ci
 
 on:
   push:
-    branches: [main]
+    branches: [main, alpha]
   pull_request:
 
 concurrency:
@@ -22,6 +22,18 @@ jobs:
   rust:
     name: Rust workspace
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s
+          --health-retries 10
+    env:
+      # The Postgres suites create and drop their own `test_*` databases and the `belajar_app` role.
+      TEST_DATABASE_ADMIN_URL: postgresql://postgres:postgres@localhost:5432/postgres
     steps:
       - uses: actions/checkout@v4
       - name: Toolchain (from rust-toolchain.toml)
@@ -29,8 +41,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
-      - run: cargo test --workspace
-      # Stage 3 adds a Postgres service container here for the storage integration tests.
+      # --include-ignored runs the suites marked `#[ignore = "needs Postgres"]`.
+      - run: cargo test --workspace -- --include-ignored
 
   app:
     name: React app
@@ -68,7 +80,58 @@ jobs:
           workspaces: app/src-tauri
       - run: cargo check --locked
         working-directory: app/src-tauri
-      # macOS and Android jobs are added in Stage 9; iOS needs Apple credentials (open question Q4).
+
+  tauri-macos:
+    name: Tauri shell (macOS)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+        working-directory: app
+      - run: npm run build
+        working-directory: app
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri
+      - run: cargo check --locked
+        working-directory: app/src-tauri
+      # iOS needs Apple credentials; the web app is shipped as an installable PWA instead.
+
+  android:
+    name: Android APK (arm64, debug)
+    runs-on: ubuntu-latest
+    # Never run yet: keep it advisory until it has gone green once, then remove this line.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+      - name: NDK and platform
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.0.12077973"
+      - name: Rust Android target
+        run: rustup target add aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri
+      - run: npm ci
+        working-directory: app
+      - run: node scripts/build-android.cjs --targets aarch64
+        working-directory: app
+        env:
+          NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.0.12077973
 
   legacy:
     name: Legacy suites (frozen reference)
