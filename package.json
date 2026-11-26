@@ -5,7 +5,9 @@
   "description": "Stuby workspace: Rust backend (crates/), React + Tauri client (app/). Legacy Node server lives in server/ until Stage 11.",
   "scripts": {
     "postinstall": "npm --prefix app install",
-    "dev": "node scripts/ensure-server.cjs",
+    "dev": "node scripts/dev.cjs",
+    "dev:server": "node scripts/ensure-server.cjs",
+    "dev:db": "cargo run -p stuby-devdb",
     "dev:react": "npm --prefix app run dev",
     "build": "npm --prefix app run build",
     "test": "npm --prefix app test",
@@ -13,6 +15,7 @@
     "tauri:dev": "npm --prefix app run tauri -- dev",
     "tauri:build": "npm --prefix app run tauri -- build",
     "server": "cargo run -p stuby-server",
+    "server:local": "cargo run -p stuby-server -- --local",
     "test:rust": "cargo test --workspace",
     "lint:rust": "cargo clippy --workspace --all-targets -- -D warnings",
     "fmt:rust": "cargo fmt --all",

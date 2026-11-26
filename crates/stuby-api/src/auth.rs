@@ -63,16 +63,32 @@ impl Auth {
 
     /// Check a candidate password off the async threads (Argon2 is deliberately slow).
     pub async fn verify(&self, candidate: String) -> bool {
-        let phc = self.password_phc.clone();
-        tokio::task::spawn_blocking(move || match PasswordHash::new(&phc) {
-            Ok(parsed) => Argon2::default()
-                .verify_password(candidate.as_bytes(), &parsed)
-                .is_ok(),
-            Err(_) => false,
-        })
-        .await
-        .unwrap_or(false)
+        verify_password_hash(candidate, self.password_phc.clone()).await
     }
+}
+
+/// Hash a user password with Argon2id on a blocking thread.
+pub async fn hash_password(plain: String) -> Result<String, String> {
+    tokio::task::spawn_blocking(move || {
+        Argon2::default()
+            .hash_password(plain.as_bytes())
+            .map(|h| h.to_string())
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Verify a candidate password against an Argon2id PHC string on a blocking thread.
+pub async fn verify_password_hash(candidate: String, phc: String) -> bool {
+    tokio::task::spawn_blocking(move || match PasswordHash::new(&phc) {
+        Ok(parsed) => Argon2::default()
+            .verify_password(candidate.as_bytes(), &parsed)
+            .is_ok(),
+        Err(_) => false,
+    })
+    .await
+    .unwrap_or(false)
 }
 
 /// A fresh, unguessable session token (two random v4 UUIDs, ~244 bits from the OS RNG).

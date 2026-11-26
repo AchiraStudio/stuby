@@ -86,14 +86,15 @@ React 19 + Vite client (app/)  ─┬─ Tauri 2 desktop shell ── embeds ─
 
 ## Quick start
 
-Prerequisites: Rust (pinned in `rust-toolchain.toml`), Node.js 22+, and on Windows the MSVC Build Tools and WebView2. A PostgreSQL database is required: a Supabase project, or the local one from `stuby-devdb`.
+Prerequisites: Rust (pinned in `rust-toolchain.toml`), Node.js 22+, and on Windows the MSVC Build Tools and WebView2. **No `.env` or PostgreSQL setup is required to start locally** — Stuby runs local-first against SQLite (`.devdb/local/stuby.db`) with local Sign Up / Sign In and cloud-sync metadata ready for Supabase later.
 
 ```bash
 npm install                      # root postinstall installs app/
-cargo run -p stuby-server        # API on http://127.0.0.1:8080 (needs DATABASE_URL, APP_PASSWORD)
-npm run dev:react                # web client on http://localhost:5173, proxies /api to :8080
-npm run tauri:dev                # desktop app in dev mode
+npm run tauri:dev                # desktop app with Vite HMR + local SQLite server (no .env needed)
+npm run dev                      # web dev (local SQLite server on :8080 + Vite on http://127.0.0.1:5173)
 ```
+
+On first launch, create a local account via the **Daftar (Sign Up)** tab (Display Name, Email, Password). Every account is isolated in its own local SQLite workspace and tracks pending changes in `sync_outbox` ready for future Supabase sync.
 
 ### Try it without building
 
@@ -101,9 +102,10 @@ You do not need an installer to see a change. Pick one:
 
 | Command | What you get |
 |---|---|
-| `npm run dev:mock` | The whole UI in the browser at http://localhost:5173 with **fictional data and no database or server**. Hot reload, instant. Best for styling and layout work. |
-| `npm run server` + `npm run dev:react` in two terminals | The real UI with hot reload against your real server and database (Vite proxies `/api`, so login works). |
-| `npm run tauri:dev` | A native window around the server-served UI (run `npm run build:standalone` in `app/` first). |
+| `npm run tauri:dev` | Native Tauri window with **Vite HMR** + automatic `stuby-server --local` (SQLite, zero `.env` needed). Uses Postgres automatically if `.env` sets `DATABASE_URL`. |
+| `npm run dev` | Browser dev at `http://127.0.0.1:5173` backed by the real Rust server (local SQLite by default, or Postgres when `.env` is configured). |
+| `npm run dev:mock` | The whole UI in the browser at `http://127.0.0.1:5173` with **fictional data and no database or server**. Instant hot reload for styling/layout work. |
+| `npm run dev:db` + `npm run server` | Local embedded PostgreSQL (`stuby-devdb`) for testing Postgres + RLS migrations directly. |
 
 For phone layouts, open the browser dev tools, toggle the device toolbar (Ctrl+Shift+M) and use a touch device: the hold-to-open tab menu works with touch emulation. Only the embedded-server startup of the desktop app needs a real build.
 

@@ -10,8 +10,8 @@ Do not open public issues for vulnerabilities. Email the maintainers privately (
 
 | ID | Severity | Summary | Status |
 |---|---|---|---|
-| S-01 | Critical | `/api/v1` outside `require_auth`; `AuthUser` trusts `Authorization: Bearer <any>`, `X-User-Id`, `X-User-Role`. Anonymous callers can be admin, impersonate ids and create `app_users` rows | open → P0-1 |
-| S-02 | High | `app.user_id` set per pooled connection (owner), so RLS does not isolate a second user | planned P1-3 |
+| S-01 | Critical | `/api/v1` `AuthUser` trusted forged headers (`Authorization`, `X-User-Id`, `X-User-Role`) | mitigated (session-cookie-only auth + DB role lookup on `fix/auth-bypass`) |
+| S-02 | High | `app.user_id` set per pooled Postgres connection (local SQLite now isolates each signed-up user in `<data_dir>/users/<user_id>.db`; Postgres per-request RLS still needed for multi-user cloud) | partial → planned P1-3 (Postgres) |
 | S-03 | High | `SET LOCAL row_security = off` with discarded result in `check_tracked_owner` | planned P1-3 |
 | S-04 | High | AI client defaults to plain HTTP to a raw IP; token sent in clear | planned P0-5 |
 | S-05 | Medium | Login limiter in memory, per address only | planned P1-6 |
@@ -27,7 +27,8 @@ Details and evidence: `plan.md` §2.1.
 
 - No SQL built from strings in non-test code; `SqlSafeStr` + bound arguments.
 - Session tokens: two concatenated UUIDv4 values (about 244 random bits), only the SHA-256 hash stored, cookie `HttpOnly` + `SameSite=Strict`.
-- Argon2id password hashing; local-login token is one-shot and constant-time.
+- Argon2id password hashing for both local multi-account sign-up/sign-in (`app_users.password_hash`) and owner login; local-dev mode (`stuby-server --local`) enforces loopback-only binding; local-login token is one-shot and constant-time.
+- Local SQLite multi-account isolation: each signed-up account gets its own `<data_dir>/users/<user_id>.db` and `<files_dir>/users/<user_id>` directory, while `sync_state` and `sync_outbox` stay scoped per `user_id` and ready for Supabase sync.
 - Restricted DB role without `BYPASSRLS`; `FORCE ROW LEVEL SECURITY` in the baseline.
 - Request body limits (4 KB login, 1 MB RPC); CSP and other headers set in `legacy::security_headers`.
 - systemd unit with `NoNewPrivileges`, `ProtectSystem=strict`, namespace and syscall restrictions (`deploy/linux/stuby.service`).

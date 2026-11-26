@@ -68,8 +68,61 @@ export function installMockApi(): void {
 
     await new Promise((r) => setTimeout(r, 120)); // a little latency, so loading states are visible
 
-    if (pathname === '/api/session') return json({ authenticated: true });
-    if (pathname === '/api/login' || pathname === '/api/logout') return json({ ok: true });
+    if (pathname === '/api/session' || pathname === '/api/v1/auth/me') {
+      return json({
+        authenticated: true,
+        has_accounts: true,
+        local_mode: true,
+        user: {
+          id: '00000000-0000-0000-0000-000000000001',
+          email: 'mahasiswa@stuby.local',
+          display_name: 'Mahasiswa Belajar',
+          role: 'admin',
+          is_admin: true,
+          cloud_user_id: null,
+          sync_status: 'local_only',
+          last_synced_at: null,
+          created_at: 1763560000,
+        },
+      });
+    }
+    if (pathname === '/api/signup' || pathname === '/api/v1/auth/signup') {
+      const body = JSON.parse(String(init?.body ?? '{}')) as { email?: string; display_name?: string };
+      return json(
+        {
+          ok: true,
+          user: {
+            id: '00000000-0000-0000-0000-000000000002',
+            email: body.email ?? 'baru@stuby.local',
+            display_name: body.display_name ?? 'Pengguna Baru',
+            role: 'student',
+            is_admin: false,
+            cloud_user_id: null,
+            sync_status: 'local_only',
+            last_synced_at: null,
+            created_at: Date.now() / 1000,
+          },
+        },
+        201,
+      );
+    }
+    if (pathname === '/api/login' || pathname === '/api/logout' || pathname === '/api/v1/auth/login' || pathname === '/api/v1/auth/logout') {
+      return json({ ok: true });
+    }
+    if (pathname === '/api/v1/sync/status') {
+      return json({
+        mode: 'local_sqlite',
+        provider: 'supabase',
+        configured: false,
+        ready_for_cloud: true,
+        user_id: '00000000-0000-0000-0000-000000000001',
+        cloud_user_id: null,
+        status: 'local_only',
+        pending_changes: 0,
+        last_synced_at: null,
+        last_error: null,
+      });
+    }
     if (pathname === '/api/v1/health' || pathname === '/api/health') return json(defaultHealthFixture);
 
     if (pathname === '/api/v1/profiles/me') {

@@ -147,9 +147,39 @@ impl Db {
         &self,
         filter: &OpportunityFilter,
     ) -> Result<Vec<Opportunity>, StorageError> {
-        let major_json = filter.major.as_ref().map(|m| json!([m]));
-        let rows = self
-            .rows(
+        let rows = if self.is_local() {
+            self.rows(
+                "SELECT id, creator_id, title, description, category, organizer, deadline, reward, \
+                        target_majors, eligibility, website_url, guideline_url, guideline_text, \
+                        is_published, created_at, updated_at \
+                 FROM opportunities \
+                 WHERE ($1::text IS NULL OR category = $1::text) \
+                   AND ($2::text IS NULL OR target_majors = '[]' OR EXISTS (SELECT 1 FROM json_each(target_majors) WHERE value = $2::text)) \
+                   AND ($3::text IS NULL OR title ILIKE ('%' || $3 || '%') \
+                                        OR description ILIKE ('%' || $3 || '%') \
+                                        OR organizer ILIKE ('%' || $3 || '%')) \
+                   AND ($4::text IS NULL OR ($4 = 'open' AND deadline >= $5::float8) \
+                                        OR ($4 = 'closed' AND deadline < $5::float8) \
+                                        OR ($4 = 'all')) \
+                   AND ($6::integer IS NULL OR is_published = $6::integer) \
+                 ORDER BY deadline ASC \
+                 LIMIT COALESCE($7::bigint, 100) \
+                 OFFSET COALESCE($8::bigint, 0)",
+                args![
+                    filter.category.as_deref(),
+                    filter.major.as_deref(),
+                    filter.search.as_deref(),
+                    filter.status.as_deref(),
+                    filter.now,
+                    filter.is_published,
+                    filter.limit,
+                    filter.offset,
+                ],
+            )
+            .await?
+        } else {
+            let major_json = filter.major.as_ref().map(|m| json!([m]));
+            self.rows(
                 "SELECT id, creator_id, title, description, category, organizer, deadline, reward, \
                         target_majors, eligibility, website_url, guideline_url, guideline_text, \
                         is_published, created_at, updated_at \
@@ -177,7 +207,8 @@ impl Db {
                     filter.offset,
                 ],
             )
-            .await?;
+            .await?
+        };
 
         rows.iter().map(Opportunity::from_row).collect()
     }

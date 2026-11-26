@@ -8,6 +8,7 @@ pub mod health;
 pub mod opportunities;
 pub mod profiles;
 pub mod study;
+pub mod sync;
 pub mod tracking;
 
 use crate::state::ApiState;
@@ -25,4 +26,5 @@ pub fn v1() -> Router<ApiState> {
         .nest("/tracked-opportunities", tracking::router())
         .nest("/profiles", profiles::router())
         .nest("/study", study::router())
+        .nest("/sync", sync::router())
 }

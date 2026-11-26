@@ -75,13 +75,17 @@ impl FromRequestParts<ApiState> for AuthUser {
             _ => return Err(unauthorized()),
         };
 
-        // Only the owner can sign in today (password login), so the owner is the admin. Any other
-        // session holder is an ordinary student. The role is never read from the request.
-        let is_admin = uid == state.app.db.user_id();
+        let store = stuby_storage::AccountStore::from_db(&state.app.db);
+        let account = store.find_by_id(uid).await.ok().flatten();
+        let is_admin =
+            uid == state.app.db.user_id() || account.as_ref().is_some_and(|acc| acc.is_admin);
+        let role = account
+            .map(|acc| acc.role)
+            .unwrap_or_else(|| if is_admin { "admin" } else { "student" }.to_owned());
         Ok(AuthUser {
             user_id: uid,
             user_id_str: uid.to_string(),
-            role: if is_admin { "admin" } else { "student" }.to_owned(),
+            role,
             is_admin,
         })
     }

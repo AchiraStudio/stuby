@@ -1,8 +1,9 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Button, Dialog, Dropdown, ErrorState, Icon, Input, PageHeader, Select, Skeleton, SurfaceCard, useToast, type IconName } from '../../components/ui';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { config } from '../../config';
 import { errorMessage, isUnavailableMessage, useRpcQuery } from '../../hooks/useRpcQuery';
+import { apiFetch } from '../../services/api/client';
 import { dropCache, rpcCall } from '../../services/api/rpc';
 import { LANGUAGES, useI18n } from '../../services/i18n';
 import { useTheme, type ThemeMode } from '../../services/theme/ThemeContext';
@@ -13,6 +14,19 @@ import styles from './Settings.module.css';
 interface SettingsResponse {
   settings: Record<string, string>;
   timezone?: string;
+}
+
+interface SyncStatusResponse {
+  mode: string;
+  provider: string;
+  configured: boolean;
+  ready_for_cloud: boolean;
+  user_id: string;
+  cloud_user_id: string | null;
+  status: string;
+  pending_changes: number;
+  last_synced_at: number | null;
+  last_error: string | null;
 }
 
 const NOTE_STYLES = [
@@ -117,6 +131,19 @@ export function SettingsView() {
 
   const [aiCheck, setAiCheck] = useState<{ busy: boolean; text?: string; tone?: 'ok' | 'info' | 'bad' }>({ busy: false });
   const [confirmReset, setConfirmReset] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<SyncStatusResponse | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    apiFetch<SyncStatusResponse>('/api/v1/sync/status', { signal: controller.signal, timeoutMs: 8000 })
+      .then((res) => {
+        if (!controller.signal.aborted) setSyncStatus(res);
+      })
+      .catch(() => {
+        /* Older servers or offline mock tests without /api/v1/sync/status fall back cleanly. */
+      });
+    return () => controller.abort();
+  }, []);
 
   const checkAi = async () => {
     setAiCheck({ busy: true });
@@ -301,13 +328,63 @@ export function SettingsView() {
         </div>
       </SurfaceCard>
 
+      <SurfaceCard className={styles.group} aria-labelledby="set-sync">
+        <div className={styles.groupHead}>
+          <h2 id="set-sync" className={styles.groupTitle}>
+            {t('Sinkronisasi Cloud')}
+          </h2>
+          <p className={styles.groupDesc}>
+            {t('Semua materi dan progresmu disimpan di database lokal perangkat ini dengan metadata sinkronisasi yang siap dihubungkan ke Supabase.')}
+          </p>
+        </div>
+        <div className={`${styles.conn} ${syncStatus?.configured ? styles.connOk : ''}`} role="status">
+          <Icon name={syncStatus?.configured ? 'check-circle' : 'shield'} size={20} />
+          <div className={styles.connText}>
+            <strong>
+              {syncStatus?.configured
+                ? t('Terhubung ke cloud')
+                : t('Mode lokal · Siap untuk Supabase')}
+            </strong>
+            <span>
+              {syncStatus
+                ? t('{count} perubahan lokal antre sinkronisasi', { count: syncStatus.pending_changes })
+                : t('Penyimpanan lokal aktif. Sinkronisasi cloud belum diaktifkan.')}
+            </span>
+          </div>
+        </div>
+        <dl className={styles.kv}>
+          <dt>{t('Penyimpanan')}</dt>
+          <dd>{syncStatus?.mode === 'postgres' ? 'PostgreSQL' : t('SQLite lokal')}</dd>
+          <dt>{t('Target cloud')}</dt>
+          <dd>{syncStatus?.provider ? syncStatus.provider.toUpperCase() : 'SUPABASE'}</dd>
+          <dt>{t('Status sinkronisasi')}</dt>
+          <dd>{syncStatus?.status ?? 'local_only'}</dd>
+        </dl>
+      </SurfaceCard>
+
       <SurfaceCard className={styles.group} aria-labelledby="set-account">
         <div className={styles.groupHead}>
           <h2 id="set-account" className={styles.groupTitle}>
             {t('Akun')}
           </h2>
-          <p className={styles.groupDesc}>{t('Keluar dari sesi di perangkat ini. Datamu tetap aman di server.')}</p>
+          <p className={styles.groupDesc}>
+            {t('Keluar untuk berganti akun lokal di perangkat ini. Datamu tetap tersimpan aman di database lokal.')}
+          </p>
         </div>
+        {auth.user && (
+          <dl className={styles.kv}>
+            <dt>{t('Nama')}</dt>
+            <dd>{auth.user.display_name}</dd>
+            {auth.user.email && (
+              <>
+                <dt>{t('Email')}</dt>
+                <dd>{auth.user.email}</dd>
+              </>
+            )}
+            <dt>{t('ID akun')}</dt>
+            <dd>{auth.user.id}</dd>
+          </dl>
+        )}
         <div className={styles.actions}>
           <Button variant="outline" icon="log-out" onClick={() => void auth.logout()}>
             {t('Keluar')}

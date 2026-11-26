@@ -257,7 +257,15 @@ pub async fn get_my_profile(
     let profile = if let Some(r) = row {
         map_profile_dto(&r, &auth.user_id_str)
     } else {
-        // Auto-initialize default profile for authenticated student
+        // Auto-initialize default profile for authenticated student (preferring their signed-up display name)
+        let default_name = stuby_storage::AccountStore::from_db(&state.app.db)
+            .find_by_id(auth.user_id)
+            .await
+            .ok()
+            .flatten()
+            .map(|a| a.display_name)
+            .filter(|n| !n.trim().is_empty() && n != "owner")
+            .unwrap_or_else(|| "Mahasiswa Belajar".to_string());
         let now = stuby_application::util::now();
         let inserted_id = state
             .app
@@ -267,10 +275,10 @@ pub async fn get_my_profile(
                     user_id, full_name, major, batch_year, bio, \
                     academic_interests, skills, contact_info, is_looking_for_team, \
                     created_at, updated_at \
-                 ) VALUES ($1::uuid, 'Mahasiswa Belajar', 'Informatika', 2024, '', '[]'::jsonb, '[]'::jsonb, '{}'::jsonb, 1, $2, $2) \
+                 ) VALUES ($1::uuid, $2, 'Informatika', 2024, '', '[]'::jsonb, '[]'::jsonb, '{}'::jsonb, 1, $3, $3) \
                  ON CONFLICT (user_id) DO UPDATE SET updated_at = EXCLUDED.updated_at \
                  RETURNING id",
-                stuby_storage::args![auth.user_id.to_string(), now],
+                stuby_storage::args![auth.user_id.to_string(), &default_name, now],
             )
             .await
             .map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "internal_error", e.to_string()))?;
@@ -278,7 +286,7 @@ pub async fn get_my_profile(
         PeerProfileDto {
             id: inserted_id,
             user_id: auth.user_id_str.clone(),
-            full_name: "Mahasiswa Belajar".to_string(),
+            full_name: default_name,
             major: "Informatika".to_string(),
             batch_year: Some(2024),
             bio: Some("".to_string()),
@@ -532,27 +540,50 @@ pub async fn list_profiles(
     let limit = query.limit.unwrap_or(50).clamp(1, 100);
     let offset = query.offset.unwrap_or(0).max(0);
 
-    let rows = state
-        .app
-        .db
-        .rows(
-            "SELECT p.id, p.user_id::text AS user_uuid, u.label AS user_label, p.full_name, p.major, p.batch_year, p.bio, \
-                    p.academic_interests, p.skills, p.contact_info, p.is_looking_for_team, \
-                    p.created_at, p.updated_at \
-             FROM peer_profiles p \
-             LEFT JOIN app_users u ON u.id = p.user_id \
-             WHERE ($1::text IS NULL OR p.major ILIKE ('%' || $1 || '%')) \
-               AND ($2::text IS NULL OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(p.skills) AS elem WHERE elem ILIKE ('%' || $2 || '%'))) \
-               AND ($3::integer IS NULL OR p.is_looking_for_team = $3::integer) \
-               AND ($4::text IS NULL OR p.full_name ILIKE ('%' || $4 || '%') \
-                                    OR p.bio ILIKE ('%' || $4 || '%') \
-                                    OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(p.skills) AS elem WHERE elem ILIKE ('%' || $4 || '%'))) \
-             ORDER BY p.is_looking_for_team DESC, p.updated_at DESC \
-             LIMIT $5 OFFSET $6",
-            stuby_storage::args![major_filter, skill_filter, looking_for_team, search_filter, limit, offset],
-        )
-        .await
-        .map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "internal_error", e.to_string()))?;
+    let rows = if state.app.db.is_local() {
+        state
+            .app
+            .db
+            .rows(
+                "SELECT p.id, p.user_id::text AS user_uuid, u.label AS user_label, p.full_name, p.major, p.batch_year, p.bio, \
+                        p.academic_interests, p.skills, p.contact_info, p.is_looking_for_team, \
+                        p.created_at, p.updated_at \
+                 FROM peer_profiles p \
+                 LEFT JOIN app_users u ON u.id = p.user_id \
+                 WHERE ($1::text IS NULL OR p.major ILIKE ('%' || $1 || '%')) \
+                   AND ($2::text IS NULL OR EXISTS (SELECT 1 FROM json_each(p.skills) WHERE value ILIKE ('%' || $2 || '%'))) \
+                   AND ($3::integer IS NULL OR p.is_looking_for_team = $3::integer) \
+                   AND ($4::text IS NULL OR p.full_name ILIKE ('%' || $4 || '%') \
+                                        OR p.bio ILIKE ('%' || $4 || '%') \
+                                        OR EXISTS (SELECT 1 FROM json_each(p.skills) WHERE value ILIKE ('%' || $4 || '%'))) \
+                 ORDER BY p.is_looking_for_team DESC, p.updated_at DESC \
+                 LIMIT $5 OFFSET $6",
+                stuby_storage::args![major_filter, skill_filter, looking_for_team, search_filter, limit, offset],
+            )
+            .await
+    } else {
+        state
+            .app
+            .db
+            .rows(
+                "SELECT p.id, p.user_id::text AS user_uuid, u.label AS user_label, p.full_name, p.major, p.batch_year, p.bio, \
+                        p.academic_interests, p.skills, p.contact_info, p.is_looking_for_team, \
+                        p.created_at, p.updated_at \
+                 FROM peer_profiles p \
+                 LEFT JOIN app_users u ON u.id = p.user_id \
+                 WHERE ($1::text IS NULL OR p.major ILIKE ('%' || $1 || '%')) \
+                   AND ($2::text IS NULL OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(p.skills) AS elem WHERE elem ILIKE ('%' || $2 || '%'))) \
+                   AND ($3::integer IS NULL OR p.is_looking_for_team = $3::integer) \
+                   AND ($4::text IS NULL OR p.full_name ILIKE ('%' || $4 || '%') \
+                                        OR p.bio ILIKE ('%' || $4 || '%') \
+                                        OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(p.skills) AS elem WHERE elem ILIKE ('%' || $4 || '%'))) \
+                 ORDER BY p.is_looking_for_team DESC, p.updated_at DESC \
+                 LIMIT $5 OFFSET $6",
+                stuby_storage::args![major_filter, skill_filter, looking_for_team, search_filter, limit, offset],
+            )
+            .await
+    }
+    .map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "internal_error", e.to_string()))?;
 
     let profiles: Vec<PeerProfileDto> = rows
         .into_iter()

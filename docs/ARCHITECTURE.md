@@ -33,25 +33,29 @@ Dependency direction is strictly downward: `server → api → application → {
 | `stuby-server` | Binary: reads config, opens the database, runs migrations when an admin URL is set, starts axum | `config.rs` documents every environment key |
 | `stuby-devdb` | Starts a throwaway Postgres for tests | Needed by `*_pg` and `postgres.rs` tests |
 
-## 3. Request lifecycle (today)
+## 3. Request lifecycle (current)
 
 1. `security_headers` and `TraceLayer` wrap everything.
-2. **Legacy RPC**: `POST /api/rpc/{action}` passes `require_auth` (cookie session must belong to the single owner) → `legacy::rpc` applies a per-action timeout → `handlers::dispatch(action, body)`. Unknown or unported actions return an error JSON the UI renders.
-3. **Public auth**: `/api/login`, `/api/local-login`, `/api/logout`, `/api/session`.
-4. **Versioned API**: `/api/v1/*` (see `docs/API.md`). **Known defect:** this tree is mounted outside `require_auth` and its `AuthUser` extractor trusts forged headers (plan finding S-01). Do not deploy until fixed.
+2. **Legacy RPC**: `POST /api/rpc/{action}` passes `require_auth` (resolves `AuthenticatedUserId` from the live `sid` cookie session) → `legacy::rpc` opens `App::for_user(uid)` (isolated per-user SQLite workspace in local mode) → applies per-action timeout → `handlers::dispatch(action, body)` → enqueues mutating actions into `sync_outbox`.
+3. **Public auth**: `POST /api/signup` (`/api/v1/auth/signup`), `POST /api/login` (`/api/v1/auth/login`, email+password or legacy owner password), `POST /api/logout` (`/api/v1/auth/logout`), `GET /api/session` (`/api/v1/auth/me`), and `GET /api/local-login`.
+4. **Versioned API**: `/api/v1/*` (see `docs/API.md`), including `GET /api/v1/sync/status`. `AuthUser` extracts identity strictly from the server-side `sid` session cookie and resolves role/admin flags from `app_users` (never from request headers).
 5. Static files: the Vite build from `STATIC_DIR`, or assets embedded in the desktop binary. Unknown paths fall back to `index.html` for client-side routing; unknown `/api/*` paths return JSON 404.
 
-## 4. Data scoping today
+## 4. Data scoping and local-first multi-account isolation
 
-Every pooled Postgres connection runs `set_config('app.user_id', <owner>, false)` once in `after_connect`. Row-level security policies compare `user_id` to that setting. This is correct for a single owner and **insufficient for multiple users** (plan S-02), because the setting is per connection rather than per request.
+- **Local SQLite mode (default for desktop and local dev):** Central auth, sessions, `sync_state`, and `sync_outbox` live in `stuby.db`. Each registered user UUID gets an isolated SQLite study database at `<data_dir>/users/<user_id>.db` and isolated upload directory at `<files_dir>/users/<user_id>`, managed by `Db::for_user(uid)` and `App::for_user(uid)`.
+- **PostgreSQL / Supabase mode:** Every table carries `user_id` with `FORCE ROW LEVEL SECURITY` (`owner_isolation`). Pooled connections currently bind `app.user_id` in `after_connect`; per-request transaction scoping (`Db::scoped(user_id)`) remains tracked for hosted multi-user Postgres deployments (plan S-02 / ADR-004).
 
 ## 5. Background jobs
 
 `jobs.rs` starts, polls and recovers jobs stored in the `jobs` table; `JOB_WORKERS` bounds concurrency. Only `grade_attempt_job` exists today. The generation pipeline *(target)* adds ingest → chunk → generate → store steps as jobs with retries and progress.
 
-## 6. Offline and desktop mode
+## 6. Offline, desktop, and dev mode
 
-`stuby-server` can run against SQLite (`local_db`) with a reduced migration set. The desktop app starts the server on `127.0.0.1:<port>` and opens the UI with a one-shot local-login token so no password prompt appears. SQL that Postgres supports but SQLite does not (for example `current_setting`) is rejected explicitly by `local.rs`. New features must state whether they work offline.
+- `stuby-server` supports `--local` (`STUBY_LOCAL=1`), binding strictly to loopback (`127.0.0.1` / `::1`) against `.devdb/local/stuby.db` with no `.env` or PostgreSQL required.
+- `npm run tauri dev` and `npm run dev` invoke `scripts/dev.cjs`, which starts `stuby-server` (auto-selecting `--local` when no `DATABASE_URL` is configured, or Postgres when `.env` provides `DATABASE_URL`), waits for `/api/v1/health`, and launches Vite HMR on `http://127.0.0.1:5173` (proxying `/api` to `127.0.0.1:8080`).
+- Standalone desktop builds (`app/src-tauri/src/embedded.rs`) embed `stuby-server` in-process on a loopback port and open `/` directly so first-time users create or sign into a local account with persistent `HttpOnly` sessions.
+- SQL that Postgres supports but SQLite does not (for example `current_setting`) is rejected explicitly by `local.rs`. New features must state whether they work offline.
 
 ## 7. Target architecture *(target)*
 

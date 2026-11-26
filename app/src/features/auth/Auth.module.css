@@ -1,56 +1,316 @@
-.screen {
+/* ==========================================================================
+   Stuby Auth screen — follows the panda palette from tokens.css:
+   flat cream/dark canvas, solid cards, heavy ink outline + hard pop shadow on
+   the primary card, pastel leaf/sun/cream accents, and the same flat top bar
+   with Tauri window chrome as the rest of the app.
+   ========================================================================== */
+
+.shell {
   min-height: 100dvh;
-  display: grid;
-  place-items: center;
-  padding: max(24px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
-  background:
-    radial-gradient(900px 500px at 15% -10%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 60%),
-    radial-gradient(700px 480px at 100% 110%, color-mix(in srgb, var(--ice) 18%, transparent), transparent 60%),
-    var(--canvas);
+  display: flex;
+  flex-direction: column;
+  background: var(--canvas);
+  color: var(--text-primary);
 }
 
+/* ---- Flat top bar + native desktop window chrome ------------------------------------------- */
+.topBar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: var(--topbar-height);
+  padding: 0 24px;
+  background: var(--canvas);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.topBar[data-chrome] {
+  padding-right: 0;
+  user-select: none;
+}
+
+.topBar[data-platform='mac'][data-chrome] {
+  padding-right: 24px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-primary);
+}
+
+.brandName {
+  font-size: var(--text-xl);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.topRight {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  gap: 8px;
+}
+
+.roundBtn {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text-secondary);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform var(--dur-fast) var(--ease-out), color var(--dur-fast) ease, border-color var(--dur-fast) ease;
+}
+
+.roundBtn:hover {
+  color: var(--text-primary);
+  border-color: var(--text-primary);
+}
+
+.roundBtn:active {
+  transform: scale(0.94);
+}
+
+.roundBtn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---- Main centered bento layout ------------------------------------------------------------ */
+.screen {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 28px 24px max(32px, env(safe-area-inset-bottom));
+}
+
+.bento {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 440px);
+  gap: 24px;
+  align-items: stretch;
+  width: min(100%, 880px);
+}
+
+/* ---- Left brand & local-first showcase panel (pastel leaf tile like Dashboard) ------------- */
+.showcase {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 32px 28px;
+  border-radius: var(--radius-xl);
+  background: var(--tint-leaf);
+  border: 1px solid var(--card-border);
+  box-shadow: var(--card-shadow);
+}
+
+.showcaseBrand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.pandaTile {
+  display: inline-flex;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-pop);
+}
+
+.wordmark {
+  font-size: 2.25rem;
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  color: var(--text-primary);
+}
+
+.tagline {
+  margin: 0;
+  font-size: clamp(1.35rem, 1.1rem + 0.9vw, 1.75rem);
+  line-height: var(--leading-tight);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  color: var(--text-primary);
+}
+
+.pillars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pillar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  box-shadow: var(--shadow-sm);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-primary);
+  line-height: var(--leading-snug);
+}
+
+.pillarIcon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--card-border);
+}
+
+.pillarLeaf {
+  background: var(--tint-leaf);
+  color: var(--bamboo-deep);
+}
+
+.pillarSun {
+  background: var(--tint-sun);
+  color: var(--apricot-ink);
+}
+
+.pillarCream {
+  background: var(--tint-cream);
+  color: var(--text-primary);
+}
+
+/* ---- Right primary Auth Card (solid white/dark, ink outline, hard pop shadow) -------------- */
 .card,
 .skeletonCard {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  width: min(100%, 400px);
-  padding: 32px 28px 24px;
+  gap: 18px;
+  width: 100%;
+  padding: 28px 28px 24px;
   border-radius: var(--radius-xl);
-  background: var(--surface-raised);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow-lg);
+  background: var(--card);
+  border: 2px solid var(--text-primary);
+  box-shadow: var(--shadow-pop);
 }
 
-@supports (backdrop-filter: blur(1px)) {
-  .card {
-    backdrop-filter: var(--blur-overlay);
-  }
+.cardTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
-.mark {
+.mobileBrand {
+  display: none;
+  align-items: center;
+  gap: 10px;
+}
+
+.mobileWordmark {
+  font-size: var(--text-xl);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  color: var(--text-primary);
+}
+
+.syncPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: var(--radius-full);
+  background: var(--tint-leaf);
+  border: 1px solid var(--card-border);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--bamboo-deep);
+  margin-left: auto;
+}
+
+/* ---- Tactile sticker tabs (matching Stuby's primary button language) ----------------------- */
+.modeTabs {
   display: grid;
-  place-items: center;
-  width: 52px;
-  height: 52px;
-  border-radius: var(--radius-lg);
-  background: var(--accent-soft);
-  color: var(--accent);
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  padding: 5px;
+  border-radius: var(--radius-md);
+  background: var(--tint-cream);
+  border: 1px solid var(--card-border);
+}
+
+.modeTab {
+  appearance: none;
+  border: 2px solid transparent;
+  border-radius: var(--radius-sm);
+  padding: 9px 12px;
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--text-secondary);
+  background: transparent;
+  cursor: pointer;
+  transition: background var(--dur-fast) ease, color var(--dur-fast) ease,
+    border-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease, transform var(--dur-fast) var(--ease-out);
+}
+
+.modeTab:hover {
+  color: var(--text-primary);
+}
+
+.modeTab[aria-selected='true'] {
+  background: var(--fill);
+  color: var(--on-fill);
+  border-color: #141816;
+  box-shadow: 0 2px 0 #141816;
+}
+
+.modeTab:active {
+  transform: translateY(1px);
+}
+
+.modeTab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.heading {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .title {
   margin: 0;
   font-size: var(--text-2xl);
-  font-weight: 650;
+  font-weight: 800;
   letter-spacing: var(--tracking-tight);
+  line-height: var(--leading-tight);
   color: var(--text-primary);
 }
 
 .lead {
-  margin: -8px 0 4px;
-  font-size: var(--text-base);
+  margin: 0;
+  font-size: var(--text-sm);
   line-height: var(--leading-normal);
   color: var(--text-secondary);
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 
 .fine {
@@ -59,4 +319,41 @@
   line-height: var(--leading-normal);
   color: var(--text-muted);
   text-align: center;
+}
+
+/* ---- Narrow / phone viewports -------------------------------------------------------------- */
+@media (max-width: 820px) {
+  .bento {
+    grid-template-columns: 1fr;
+    width: min(100%, 440px);
+  }
+
+  .showcase {
+    display: none;
+  }
+
+  .mobileBrand {
+    display: inline-flex;
+  }
+}
+
+@media (max-width: 520px) {
+  .topBar {
+    padding: 0 14px;
+  }
+
+  .screen {
+    padding: 18px 14px max(24px, env(safe-area-inset-bottom));
+  }
+
+  .card {
+    padding: 22px 18px 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modeTab,
+  .roundBtn {
+    transition: none;
+  }
 }

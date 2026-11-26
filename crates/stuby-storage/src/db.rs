@@ -1,3 +1,6 @@
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use serde_json::{Map, Number, Value};
@@ -200,6 +203,10 @@ const RECHECK_IDLE_AFTER: Duration = Duration::from_secs(20);
 pub struct Db {
     pool: Pool,
     user_id: Uuid,
+    /// Root folder of an on-device SQLite store (used to place isolated per-user DBs in `users/`).
+    local_root: Option<PathBuf>,
+    /// Cached per-user SQLite pools so multi-account local sign-up/sign-in stays strictly isolated.
+    local_users: Arc<Mutex<HashMap<Uuid, SqlitePool>>>,
 }
 
 /// Which engine a [`Db`] talks to.
@@ -272,6 +279,8 @@ impl Db {
         Ok(Self {
             pool: Pool::Pg(pool),
             user_id,
+            local_root: None,
+            local_users: Arc::new(Mutex::new(HashMap::new())),
         })
     }
 
@@ -282,6 +291,8 @@ impl Db {
         Ok(Self {
             pool: Pool::Sqlite(pool),
             user_id: crate::local::LOCAL_OWNER,
+            local_root: path.parent().map(std::path::Path::to_path_buf),
+            local_users: Arc::new(Mutex::new(HashMap::new())),
         })
     }
 
@@ -291,7 +302,62 @@ impl Db {
         Ok(Self {
             pool: Pool::Sqlite(pool),
             user_id: crate::local::LOCAL_OWNER,
+            local_root: None,
+            local_users: Arc::new(Mutex::new(HashMap::new())),
         })
+    }
+
+    /// Return a `Db` handle isolated to `user_id`.
+    ///
+    /// * In local SQLite mode, each signed-up user gets a dedicated SQLite file under
+    ///   `<data_dir>/users/<user_id>.db` (or a dedicated in-memory DB in tests), guaranteeing strict
+    ///   per-user data isolation without altering existing SQL queries.
+    /// * For the default owner (`user_id == self.user_id`) or Postgres mode, returns a lightweight
+    ///   clone bound to `user_id`.
+    pub async fn for_user(&self, user_id: Uuid) -> Result<Self, StorageError> {
+        if user_id == self.user_id {
+            return Ok(self.clone());
+        }
+        match &self.pool {
+            Pool::Sqlite(_) => {
+                if let Ok(guard) = self.local_users.lock()
+                    && let Some(cached) = guard.get(&user_id)
+                {
+                    return Ok(Self {
+                        pool: Pool::Sqlite(cached.clone()),
+                        user_id,
+                        local_root: self.local_root.clone(),
+                        local_users: self.local_users.clone(),
+                    });
+                }
+
+                let opened = if let Some(root) = &self.local_root {
+                    let user_path = root.join("users").join(format!("{user_id}.db"));
+                    crate::local::open_for_user(&user_path, user_id).await?
+                } else {
+                    crate::local::open_memory_for_user(user_id).await?
+                };
+
+                let pool = if let Ok(mut guard) = self.local_users.lock() {
+                    guard.entry(user_id).or_insert(opened).clone()
+                } else {
+                    opened
+                };
+
+                Ok(Self {
+                    pool: Pool::Sqlite(pool),
+                    user_id,
+                    local_root: self.local_root.clone(),
+                    local_users: self.local_users.clone(),
+                })
+            }
+            Pool::Pg(p) => Ok(Self {
+                pool: Pool::Pg(p.clone()),
+                user_id,
+                local_root: None,
+                local_users: self.local_users.clone(),
+            }),
+        }
     }
 
     /// Is this the on-device database (no shared/community features, no row-level security)?
@@ -305,11 +371,19 @@ impl Db {
         self.user_id
     }
 
-    /// The SQLite pool behind an on-device database (shared with the session store).
+    /// The SQLite pool behind an on-device database (shared with the session & account stores).
     pub(crate) fn sqlite_pool(&self) -> Option<&SqlitePool> {
         match &self.pool {
             Pool::Sqlite(p) => Some(p),
             Pool::Pg(_) => None,
+        }
+    }
+
+    /// The PostgreSQL pool behind a server database (shared with the account store).
+    pub(crate) fn pg_pool(&self) -> Option<&PgPool> {
+        match &self.pool {
+            Pool::Pg(p) => Some(p),
+            Pool::Sqlite(_) => None,
         }
     }
 

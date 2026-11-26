@@ -50,6 +50,11 @@ const JSON_COLUMNS: &[&str] = &[
     "judgement",
     "kinds",
     "tree",
+    "academic_interests",
+    "skills",
+    "contact_info",
+    "target_majors",
+    "opp_target_majors",
 ];
 
 static ANY_RE: LazyLock<Regex> =
@@ -173,6 +178,11 @@ fn needs_server() -> StorageError {
 /// Opens (creating if needed) the database file, applies the on-device migrations, and makes sure
 /// the single owner row exists.
 pub async fn open(path: &Path) -> Result<SqlitePool, StorageError> {
+    open_for_user(path, LOCAL_OWNER).await
+}
+
+/// Opens (creating if needed) an isolated SQLite file for a specific local user UUID.
+pub async fn open_for_user(path: &Path, user_id: Uuid) -> Result<SqlitePool, StorageError> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|e| StorageError::Other(e.to_string()))?;
     }
@@ -183,36 +193,50 @@ pub async fn open(path: &Path) -> Result<SqlitePool, StorageError> {
         .journal_mode(SqliteJournalMode::Wal)
         .synchronous(SqliteSynchronous::Normal)
         .busy_timeout(Duration::from_secs(10));
-    connect(options).await
+    connect(options, user_id).await
 }
 
 /// A throw-away in-memory database (tests). One connection only: every connection to
 /// `:memory:` would otherwise be its own empty database.
 pub async fn open_memory() -> Result<SqlitePool, StorageError> {
+    open_memory_for_user(LOCAL_OWNER).await
+}
+
+pub async fn open_memory_for_user(user_id: Uuid) -> Result<SqlitePool, StorageError> {
     let options = SqliteConnectOptions::from_str("sqlite::memory:")?.foreign_keys(true);
     let pool = SqlitePoolOptions::new()
         .max_connections(1)
         .connect_with(options)
         .await?;
-    prepare(&pool).await?;
+    prepare(&pool, user_id).await?;
     Ok(pool)
 }
 
-async fn connect(options: SqliteConnectOptions) -> Result<SqlitePool, StorageError> {
+async fn connect(options: SqliteConnectOptions, user_id: Uuid) -> Result<SqlitePool, StorageError> {
     let pool = SqlitePoolOptions::new()
         .max_connections(4)
         .connect_with(options)
         .await?;
-    prepare(&pool).await?;
+    prepare(&pool, user_id).await?;
     Ok(pool)
 }
 
-async fn prepare(pool: &SqlitePool) -> Result<(), StorageError> {
+async fn prepare(pool: &SqlitePool, user_id: Uuid) -> Result<(), StorageError> {
     sqlx::migrate!("./migrations_sqlite").run(pool).await?;
-    sqlx::query("INSERT OR IGNORE INTO app_users(id, label, role, is_admin) VALUES (?1, 'owner', 'admin', 1)")
-        .bind(LOCAL_OWNER.to_string())
-        .execute(pool)
-        .await?;
+    let (label, role, is_admin) = if user_id == LOCAL_OWNER {
+        ("owner", "admin", 1_i32)
+    } else {
+        ("user", "student", 0_i32)
+    };
+    sqlx::query(
+        "INSERT OR IGNORE INTO app_users(id, label, role, is_admin) VALUES (?1, ?2, ?3, ?4)",
+    )
+    .bind(user_id.to_string())
+    .bind(label)
+    .bind(role)
+    .bind(is_admin)
+    .execute(pool)
+    .await?;
     Ok(())
 }
 

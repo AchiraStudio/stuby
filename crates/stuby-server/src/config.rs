@@ -75,12 +75,55 @@ fn default_static_dir() -> PathBuf {
     }
 }
 
+fn parse<T: FromStr>(name: &'static str, raw: Option<String>, default: T) -> Result<T, ConfigError>
+where
+    T::Err: std::fmt::Display,
+{
+    match raw {
+        None => Ok(default),
+        Some(text) => text
+            .trim()
+            .parse()
+            .map_err(|e: T::Err| ConfigError::Invalid {
+                name,
+                reason: format!("{text:?} ({e})"),
+            }),
+    }
+}
+
+fn parse_password(
+    hash: Option<String>,
+    plain: Option<String>,
+    default_plain: Option<&str>,
+) -> Result<PasswordSource, ConfigError> {
+    match (hash, plain, default_plain) {
+        (Some(h), _, _) => Ok(PasswordSource::Hash(h)),
+        (None, Some(p), _) if p.chars().count() >= 8 => Ok(PasswordSource::Plain(p)),
+        (None, Some(_), _) => Err(ConfigError::Invalid {
+            name: "APP_PASSWORD",
+            reason: "minimal 8 karakter".into(),
+        }),
+        (None, None, Some(fallback)) => Ok(PasswordSource::Plain(fallback.to_owned())),
+        (None, None, None) => Err(ConfigError::Missing(
+            "APP_PASSWORD (atau APP_PASSWORD_HASH)",
+        )),
+    }
+}
+
 impl Config {
     pub const DEFAULT_HOST: &'static str = "127.0.0.1";
     pub const DEFAULT_PORT: u16 = 8080;
+    pub const DEFAULT_LOCAL_DIR: &'static str = ".devdb/local";
+    pub const DEFAULT_LOCAL_PASSWORD: &'static str = "stuby-dev";
 
     pub fn from_env() -> Result<Self, ConfigError> {
         Self::from_lookup(|name| std::env::var(name).ok().filter(|v| !v.trim().is_empty()))
+    }
+
+    /// Local development mode: SQLite file on disk (no Postgres or `.env` required), bound strictly
+    /// to loopback. Triggered by `stuby-server --local` or `STUBY_LOCAL=1`.
+    pub fn from_local_env() -> Result<Self, ConfigError> {
+        Self::from_local_lookup(|name| std::env::var(name).ok().filter(|v| !v.trim().is_empty()))
     }
 
     /// Reads a dotenv-style file (`KEY=VALUE` lines) *without* touching the process environment.
@@ -116,25 +159,6 @@ impl Config {
     }
 
     pub fn from_lookup(get: impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
-        fn parse<T: FromStr>(
-            name: &'static str,
-            raw: Option<String>,
-            default: T,
-        ) -> Result<T, ConfigError>
-        where
-            T::Err: std::fmt::Display,
-        {
-            match raw {
-                None => Ok(default),
-                Some(text) => text
-                    .trim()
-                    .parse()
-                    .map_err(|e: T::Err| ConfigError::Invalid {
-                        name,
-                        reason: format!("{text:?} ({e})"),
-                    }),
-            }
-        }
         let flag = |name: &str| get(name).is_some_and(|v| v.trim() == "1");
 
         let host: IpAddr = parse(
@@ -151,22 +175,7 @@ impl Config {
             reason: e.to_string(),
         })?;
 
-        let password = match (get("APP_PASSWORD_HASH"), get("APP_PASSWORD")) {
-            (Some(hash), _) => PasswordSource::Hash(hash),
-            (None, Some(plain)) if plain.chars().count() >= 8 => PasswordSource::Plain(plain),
-            (None, Some(_)) => {
-                return Err(ConfigError::Invalid {
-                    name: "APP_PASSWORD",
-                    reason: "minimal 8 karakter".into(),
-                });
-            }
-            (None, None) => {
-                return Err(ConfigError::Missing(
-                    "APP_PASSWORD (atau APP_PASSWORD_HASH)",
-                ));
-            }
-        };
-
+        let password = parse_password(get("APP_PASSWORD_HASH"), get("APP_PASSWORD"), None)?;
         let tz: Tz = parse("TIMEZONE", get("TIMEZONE"), chrono_tz::Asia::Jakarta)?;
 
         Ok(Self {
@@ -185,6 +194,49 @@ impl Config {
             job_workers: parse("JOB_WORKERS", get("JOB_WORKERS"), 4)?,
             local_db: None,
             local_login_token: None,
+            assets: None,
+        })
+    }
+
+    pub fn from_local_lookup(get: impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
+        let host: IpAddr = parse(
+            "HOST",
+            get("HOST"),
+            IpAddr::from_str(Self::DEFAULT_HOST).expect("valid default"),
+        )?;
+        if !host.is_loopback() {
+            return Err(ConfigError::Invalid {
+                name: "HOST",
+                reason: "mode lokal hanya boleh bind ke loopback (127.0.0.1 / ::1)".into(),
+            });
+        }
+        let port: u16 = parse("PORT", get("PORT"), Self::DEFAULT_PORT)?;
+        let data_dir = PathBuf::from(
+            get("STUBY_LOCAL_DIR").unwrap_or_else(|| Self::DEFAULT_LOCAL_DIR.to_owned()),
+        );
+        let password = parse_password(
+            get("APP_PASSWORD_HASH"),
+            get("APP_PASSWORD"),
+            Some(Self::DEFAULT_LOCAL_PASSWORD),
+        )?;
+        let tz: Tz = parse("TIMEZONE", get("TIMEZONE"), chrono_tz::Asia::Jakarta)?;
+
+        Ok(Self {
+            bind: SocketAddr::new(host, port),
+            database_url: String::new(),
+            database_admin_url: None,
+            password,
+            session_days: parse("SESSION_DAYS", get("SESSION_DAYS"), 30)?,
+            cookie_secure: false,
+            trust_proxy: false,
+            static_dir: get("STATIC_DIR").map_or_else(default_static_dir, PathBuf::from),
+            files_dir: get("FILES_DIR").map_or_else(|| data_dir.join("files"), PathBuf::from),
+            tz,
+            day_start_hour: parse("DAY_START_HOUR", get("DAY_START_HOUR"), 0)?,
+            max_upload_mb: parse("MAX_UPLOAD_MB", get("MAX_UPLOAD_MB"), 40)?,
+            job_workers: parse("JOB_WORKERS", get("JOB_WORKERS"), 2)?,
+            local_db: Some(data_dir.join("stuby.db")),
+            local_login_token: get("STUBY_LOCAL_TOKEN"),
             assets: None,
         })
     }
@@ -329,5 +381,48 @@ mod tests {
                 && !shown.contains("postgres://"),
             "{shown}"
         );
+    }
+
+    #[test]
+    fn local_mode_works_without_database_url_or_password() {
+        let cfg = Config::from_local_lookup(lookup(&[])).expect("valid local config");
+        assert_eq!(cfg.bind.to_string(), "127.0.0.1:8080");
+        assert_eq!(
+            cfg.local_db,
+            Some(PathBuf::from(".devdb/local").join("stuby.db"))
+        );
+        assert_eq!(cfg.files_dir, PathBuf::from(".devdb/local").join("files"));
+        assert!(!cfg.cookie_secure);
+        assert!(!cfg.trust_proxy);
+    }
+
+    #[test]
+    fn local_mode_rejects_non_loopback_host() {
+        let err = Config::from_local_lookup(lookup(&[("HOST", "0.0.0.0")])).unwrap_err();
+        assert!(matches!(err, ConfigError::Invalid { name: "HOST", .. }));
+    }
+
+    #[test]
+    fn local_mode_respects_custom_dir_and_password_rules() {
+        let cfg = Config::from_local_lookup(lookup(&[
+            ("STUBY_LOCAL_DIR", "tmp/dev-data"),
+            ("PORT", "9090"),
+            ("APP_PASSWORD", "custom-dev-pass"),
+        ]))
+        .expect("valid custom local config");
+        assert_eq!(cfg.bind.to_string(), "127.0.0.1:9090");
+        assert_eq!(
+            cfg.local_db,
+            Some(PathBuf::from("tmp/dev-data").join("stuby.db"))
+        );
+
+        let short = Config::from_local_lookup(lookup(&[("APP_PASSWORD", "short")])).unwrap_err();
+        assert!(matches!(
+            short,
+            ConfigError::Invalid {
+                name: "APP_PASSWORD",
+                ..
+            }
+        ));
     }
 }

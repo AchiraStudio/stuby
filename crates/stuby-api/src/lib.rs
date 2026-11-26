@@ -40,12 +40,26 @@ pub fn router(state: ApiState) -> Router {
 
     let public = Router::new()
         .route(
+            "/api/signup",
+            post(legacy::signup).layer(DefaultBodyLimit::max(4096)),
+        )
+        .route(
             "/api/login",
             post(legacy::login).layer(DefaultBodyLimit::max(4096)),
         )
         .route("/api/local-login", get(legacy::local_login))
         .route("/api/logout", post(legacy::logout))
-        .route("/api/session", get(legacy::session));
+        .route("/api/session", get(legacy::session))
+        .route(
+            "/api/v1/auth/signup",
+            post(legacy::signup).layer(DefaultBodyLimit::max(4096)),
+        )
+        .route(
+            "/api/v1/auth/login",
+            post(legacy::login).layer(DefaultBodyLimit::max(4096)),
+        )
+        .route("/api/v1/auth/logout", post(legacy::logout))
+        .route("/api/v1/auth/me", get(legacy::session));
 
     let embedded = state.assets.is_some();
     let static_files = ServeDir::new(&state.static_dir)

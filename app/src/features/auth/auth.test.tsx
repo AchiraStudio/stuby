@@ -60,6 +60,76 @@ describe('AuthGate', () => {
     expect(loginBody).toEqual({ password: 'benar' });
   });
 
+  it('defaults to Sign Up when no local accounts exist and registers a new account', async () => {
+    let signupBody: unknown = null;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.endsWith('/api/v1/health')) return json({ status: 'ok', service: 'stuby', version: '0.1.0' });
+        if (url.endsWith('/api/session')) {
+          return json({ authenticated: false, has_accounts: false, local_mode: true, user: null });
+        }
+        if (url.endsWith('/api/signup')) {
+          signupBody = JSON.parse(String(init?.body ?? '{}'));
+          return json(
+            {
+              ok: true,
+              user: {
+                id: '11111111-1111-4111-8111-111111111111',
+                email: 'alice@example.com',
+                display_name: 'Alice',
+                role: 'admin',
+                is_admin: true,
+                cloud_user_id: null,
+                sync_status: 'local_only',
+                last_synced_at: null,
+                created_at: 1000,
+              },
+            },
+            201,
+          );
+        }
+        return json({ ok: true, data: {} });
+      }),
+    );
+
+    render(
+      <AuthGate>
+        <div>Isi aplikasi</div>
+      </AuthGate>,
+    );
+
+    const nameInput = await screen.findByLabelText('Nama lengkap');
+    fireEvent.change(nameInput, { target: { value: 'Alice' } });
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'alice@example.com' } });
+    fireEvent.change(screen.getByLabelText('Kata sandi'), { target: { value: 'rahasia-123' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Buat akun & mulai' }));
+
+    expect(await screen.findByText('Isi aplikasi')).toBeTruthy();
+    expect(signupBody).toEqual({
+      display_name: 'Alice',
+      email: 'alice@example.com',
+      password: 'rahasia-123',
+    });
+  });
+
+  it('supports switching between Sign In and Sign Up and sends email on Sign In', async () => {
+    render(
+      <AuthGate>
+        <div>Isi aplikasi</div>
+      </AuthGate>,
+    );
+
+    const emailInput = await screen.findByLabelText('Email');
+    fireEvent.change(emailInput, { target: { value: 'alice@example.com' } });
+    fireEvent.change(screen.getByLabelText('Kata sandi'), { target: { value: 'benar' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Masuk' }));
+
+    expect(await screen.findByText('Isi aplikasi')).toBeTruthy();
+    expect(loginBody).toEqual({ email: 'alice@example.com', password: 'benar' });
+  });
+
   it('goes straight to the app when a session already exists, and back to login on a 401 signal', async () => {
     authed = true;
     render(

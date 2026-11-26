@@ -66,8 +66,31 @@ async function withRetry<T>(
   throw last;
 }
 
-interface SessionResponse {
+export interface AuthAccount {
+  id: string;
+  email: string | null;
+  display_name: string;
+  role: string;
+  is_admin: boolean;
+  cloud_user_id: string | null;
+  sync_status: string;
+  last_synced_at: number | null;
+  created_at: number;
+  updated_at?: number | null;
+}
+
+export interface SessionResponse {
   authenticated?: boolean;
+  has_accounts?: boolean;
+  local_mode?: boolean;
+  user?: AuthAccount | null;
+}
+
+export interface BootResult {
+  authenticated: boolean;
+  hasAccounts?: boolean;
+  localMode: boolean;
+  user: AuthAccount | null;
 }
 
 /**
@@ -85,7 +108,7 @@ export async function runBoot({
   setStep: (id: StepId, state: StepState) => void;
   setRetry: (info: { n: number; total: number } | null) => void;
   signal?: AbortSignal;
-}): Promise<{ authenticated: boolean }> {
+}): Promise<BootResult> {
   const retry = (n: number, total: number) => setRetry({ n, total });
 
   setStep('server', 'active');
@@ -100,9 +123,15 @@ export async function runBoot({
 
   setStep('session', 'active');
   let authenticated = false;
+  let hasAccounts: boolean | undefined;
+  let localMode = false;
+  let user: AuthAccount | null = null;
   try {
     const res = await withRetry('session', () => apiFetch<SessionResponse>('/api/session', { signal, timeoutMs: 10_000 }), { attempts: 2, gapMs: Math.round(startupTiming().retryGapMs * 0.66), onRetry: retry, signal });
     authenticated = Boolean(res.authenticated);
+    hasAccounts = typeof res.has_accounts === 'boolean' ? res.has_accounts : undefined;
+    localMode = Boolean(res.local_mode);
+    user = res.user ?? null;
   } catch (err) {
     setStep('session', 'error');
     throw new BootError(err instanceof Error ? err.message : '', 'session');
@@ -112,7 +141,7 @@ export async function runBoot({
 
   if (!authenticated) {
     setStep('data', 'skipped');
-    return { authenticated };
+    return { authenticated, hasAccounts, localMode, user };
   }
 
   setStep('data', 'active');
@@ -123,5 +152,5 @@ export async function runBoot({
     rpcCall('get_settings', undefined, { signal }),
   ]);
   setStep('data', 'done');
-  return { authenticated };
+  return { authenticated, hasAccounts, localMode, user };
 }

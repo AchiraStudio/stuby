@@ -2,14 +2,15 @@
 
 Two surfaces coexist. New work goes into `/api/v1`; the RPC surface only shrinks (plan P2-5 retires its stubs).
 
-## 1. Session endpoints (public)
+## 1. Auth & session endpoints (public)
 
 | Method | Path | Notes |
 |---|---|---|
-| POST | `/api/login` | Body ≤ 4 KB. Argon2id check, limiter 6 attempts / 60 s per client address. Sets cookie `sid` (`HttpOnly`, `SameSite=Strict`, `Secure` when `COOKIE_SECURE=1`) |
-| GET | `/api/local-login?token=…` | One-shot token used by the desktop app; consumed on first use, constant-time compare |
-| POST | `/api/logout` | Revokes the session |
-| GET | `/api/session` | Reports whether the caller is authenticated |
+| POST | `/api/signup`, `/api/v1/auth/signup` | Body ≤ 4 KB (`{ display_name, email, password }`). Validates email & password (min 8 chars), hashes with Argon2id, creates local UUID account + `sync_state` + `sync_outbox` entry, sets `sid` cookie, returns `201 Created` `{ ok, user }`. Returns `409 Conflict` on duplicate email. |
+| POST | `/api/login`, `/api/v1/auth/login` | Body ≤ 4 KB (`{ email, password }` or legacy single-owner `{ password }`). Argon2id check, limiter 6 attempts / 60 s per client address. Sets cookie `sid` (`HttpOnly`, `SameSite=Strict`, `Secure` when `COOKIE_SECURE=1`) and returns `{ ok, user }`. |
+| GET | `/api/local-login?t=…` | One-shot token for headless/local automation; consumed on first use, constant-time compare. |
+| POST | `/api/logout`, `/api/v1/auth/logout` | Revokes the active server-side session and clears the `sid` cookie. |
+| GET | `/api/session`, `/api/v1/auth/me` | Reports `{ authenticated, has_accounts, local_mode, user }`. |
 
 ## 2. Legacy RPC (login required)
 
@@ -25,22 +26,25 @@ There is no upload action or route yet (plan P2-1).
 
 ## 3. `/api/v1`
 
-| Method | Path | Auth today | Auth required (target) |
-|---|---|---|---|
-| GET | `/api/v1/health` | none | none |
-| GET | `/api/v1/opportunities` | optional | optional; unpublished hidden unless admin |
-| POST | `/api/v1/opportunities` | header-derived admin ⚠ | admin (DB role) |
-| GET | `/api/v1/opportunities/{id}` | optional | optional |
-| PUT / DELETE | `/api/v1/opportunities/{id}` | header-derived admin ⚠ | admin |
-| POST | `/api/v1/opportunities/{id}/study` | header ⚠ | session |
-| GET / POST | `/api/v1/tracked-opportunities` | header ⚠ | session |
-| PATCH / DELETE | `/api/v1/tracked-opportunities/{id}` | header ⚠ | session, owner |
-| GET / PUT | `/api/v1/profiles/me` | header ⚠ | session |
-| GET | `/api/v1/profiles` | header ⚠ | session |
-| GET | `/api/v1/profiles/{id}` | header ⚠ | session, visibility-checked |
-| GET | `/api/v1/study/documents/{id}` | header ⚠ | session, owner |
+| Method | Path | Auth |
+|---|---|---|
+| GET | `/api/v1/health` | none |
+| POST | `/api/v1/auth/signup`, `/api/v1/auth/login`, `/api/v1/auth/logout` | public (rate-limited on signup/login) |
+| GET | `/api/v1/auth/me` | public (returns session + user if signed in) |
+| GET | `/api/v1/sync/status` | session (`sid` cookie) — returns local/cloud storage mode, provider (`supabase`), `ready_for_cloud`, and `pending_changes` |
+| GET | `/api/v1/opportunities` | optional; unpublished hidden unless admin |
+| POST | `/api/v1/opportunities` | session + DB admin role |
+| GET | `/api/v1/opportunities/{id}` | optional |
+| PUT / DELETE | `/api/v1/opportunities/{id}` | session + DB admin role |
+| POST | `/api/v1/opportunities/{id}/study` | session |
+| GET / POST | `/api/v1/tracked-opportunities` | session |
+| PATCH / DELETE | `/api/v1/tracked-opportunities/{id}` | session, owner |
+| GET / PUT | `/api/v1/profiles/me` | session |
+| GET | `/api/v1/profiles` | session |
+| GET | `/api/v1/profiles/{id}` | session |
+| GET | `/api/v1/study/documents/{id}` | session, owner |
 
-⚠ = vulnerable until plan task P0-1 lands: the extractor accepts `Authorization: Bearer <anything>`, `X-User-Id` and `X-User-Role`.
+All `/api/v1` authenticated routes derive identity strictly from the server-side `sid` session cookie (`AuthUser` extractor); forged headers (`Authorization`, `X-User-Id`, `X-User-Role`) are ignored.
 
 List filters: opportunities accept `category`, `major`, `search`; tracked accepts `status` (`Saved`, `Applied`, `Done`).
 

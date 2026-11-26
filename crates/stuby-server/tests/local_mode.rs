@@ -161,3 +161,211 @@ async fn offline_app_signs_in_once_and_serves_the_study_features() {
     assert!(r.dir.join("stuby.db").is_file());
     let _ = std::fs::remove_dir_all(&r.dir);
 }
+
+#[tokio::test]
+async fn multi_account_local_signup_signin_isolation_and_sync_status() {
+    let r = start("unused-local-token").await;
+
+    // Fresh local device: anonymous, no accounts registered yet.
+    let initial: Value = r
+        .http
+        .get(format!("{}/api/session", r.base))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(initial["authenticated"], false);
+    assert_eq!(initial["has_accounts"], false);
+    assert_eq!(initial["local_mode"], true);
+
+    // 1. Alice signs up
+    let alice_signup = r
+        .http
+        .post(format!("{}/api/signup", r.base))
+        .json(&json!({
+            "display_name": "Alice",
+            "email": "Alice@Example.com",
+            "password": "alice-password-123"
+        }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(alice_signup.status(), 201);
+    let alice_cookie = alice_signup
+        .headers()
+        .get("set-cookie")
+        .expect("alice cookie")
+        .to_str()
+        .unwrap()
+        .split(';')
+        .next()
+        .unwrap()
+        .to_owned();
+    let alice_body: Value = alice_signup.json().await.unwrap();
+    assert_eq!(alice_body["ok"], true);
+    assert_eq!(alice_body["user"]["email"], "alice@example.com");
+    assert_eq!(alice_body["user"]["display_name"], "Alice");
+    assert_eq!(alice_body["user"]["sync_status"], "local_only");
+
+    // Duplicate email (case-insensitive) is rejected with 409
+    let dup = r
+        .http
+        .post(format!("{}/api/signup", r.base))
+        .json(&json!({
+            "display_name": "Alice Copy",
+            "email": "ALICE@example.com",
+            "password": "another-password-123"
+        }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(dup.status(), 409);
+
+    // Alice creates a subject in her isolated workspace
+    let (status, created) = rpc(
+        &r,
+        &alice_cookie,
+        "create_subject",
+        json!({"name": "Algoritma"}),
+    )
+    .await;
+    assert_eq!(status, 200, "{created}");
+
+    // Sync status reports local SQLite mode, Supabase readiness, and queued mutations
+    let sync: Value = r
+        .http
+        .get(format!("{}/api/v1/sync/status", r.base))
+        .header("cookie", &alice_cookie)
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(sync["mode"], "local_sqlite");
+    assert_eq!(sync["provider"], "supabase");
+    assert_eq!(sync["ready_for_cloud"], true);
+    assert!(
+        sync["pending_changes"].as_i64().unwrap_or(0) >= 2,
+        "expected signup + create_subject in sync_outbox: {sync}"
+    );
+
+    // 2. Bob signs up on the same local database
+    let bob_signup = r
+        .http
+        .post(format!("{}/api/signup", r.base))
+        .json(&json!({
+            "display_name": "Bob",
+            "email": "bob@example.com",
+            "password": "bob-password-123"
+        }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(bob_signup.status(), 201);
+    let bob_cookie = bob_signup
+        .headers()
+        .get("set-cookie")
+        .expect("bob cookie")
+        .to_str()
+        .unwrap()
+        .split(';')
+        .next()
+        .unwrap()
+        .to_owned();
+
+    // Bob's workspace is strictly isolated from Alice's subjects
+    let (status, bob_subjects) = rpc(&r, &bob_cookie, "list_subjects", json!({})).await;
+    assert_eq!(status, 200, "{bob_subjects}");
+    assert_eq!(
+        bob_subjects["data"]["subjects"]
+            .as_array()
+            .map(Vec::len)
+            .unwrap_or(99),
+        0,
+        "Bob must not see Alice's data: {bob_subjects}"
+    );
+
+    // 3. Wrong password is rejected; valid email + password signs Alice back in
+    let bad_login = r
+        .http
+        .post(format!("{}/api/login", r.base))
+        .json(&json!({
+            "email": "alice@example.com",
+            "password": "wrong-password"
+        }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(bad_login.status(), 401);
+
+    let good_login = r
+        .http
+        .post(format!("{}/api/login", r.base))
+        .json(&json!({
+            "email": "ALICE@example.com",
+            "password": "alice-password-123"
+        }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(good_login.status(), 200);
+    let alice_cookie_2 = good_login
+        .headers()
+        .get("set-cookie")
+        .expect("alice cookie 2")
+        .to_str()
+        .unwrap()
+        .split(';')
+        .next()
+        .unwrap()
+        .to_owned();
+    let (_, alice_subjects) = rpc(&r, &alice_cookie_2, "list_subjects", json!({})).await;
+    assert_eq!(
+        alice_subjects["data"]["subjects"][0]["name"], "Algoritma",
+        "{alice_subjects}"
+    );
+
+    // 4. Local SQLite supports peer_profiles, opportunities, and tracked_opportunities cleanly
+    let me_res = r
+        .http
+        .get(format!("{}/api/v1/profiles/me", r.base))
+        .header("cookie", &alice_cookie_2)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(me_res.status(), 200);
+    let me_body: Value = me_res.json().await.unwrap();
+    assert_eq!(me_body["profile"]["full_name"], "Alice");
+
+    let list_profiles = r
+        .http
+        .get(format!("{}/api/v1/profiles?search=Alice", r.base))
+        .header("cookie", &alice_cookie_2)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(list_profiles.status(), 200);
+
+    let list_opps = r
+        .http
+        .get(format!("{}/api/v1/opportunities?major=Informatika", r.base))
+        .header("cookie", &alice_cookie_2)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(list_opps.status(), 200);
+
+    let list_tracked = r
+        .http
+        .get(format!("{}/api/v1/tracked-opportunities", r.base))
+        .header("cookie", &alice_cookie_2)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(list_tracked.status(), 200);
+
+    let _ = std::fs::remove_dir_all(&r.dir);
+}

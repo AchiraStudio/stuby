@@ -199,7 +199,9 @@ async fn boot(
     ) {
         eprintln!("stuby: could not grant window commands: {e}");
     }
-    let url = format!("http://127.0.0.1:{}/api/local-login?t={token}", addr.port());
+    // Open the app root directly so local Sign Up / Sign In runs on first launch and the WebView
+    // persists the HttpOnly session cookie across restarts.
+    let url = format!("http://127.0.0.1:{}/", addr.port());
     // A moment to let the last tick show, then hand over to the app (its own startup screen takes over).
     tokio::time::sleep(Duration::from_millis(250)).await;
     run_js(

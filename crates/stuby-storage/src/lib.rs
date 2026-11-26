@@ -10,6 +10,7 @@
 //! * Results are JSON maps ([`Row`]) because the unchanged frontend consumes exactly the shapes
 //!   the Python handlers produced.
 
+pub mod accounts;
 mod db;
 mod local;
 mod migrate;
@@ -21,6 +22,10 @@ pub mod tracking;
 #[cfg(feature = "testing")]
 pub mod testing;
 
+pub use accounts::{
+    Account, AccountError, AccountStore, AccountWithHash, CreateAccountInput, SyncStatus,
+    normalize_display_name, normalize_email,
+};
 pub use db::{Arg, Db, Row, StorageError, Tx};
 pub use local::LOCAL_OWNER;
 pub use migrate::{ensure_owner, migrate};

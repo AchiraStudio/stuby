@@ -1,23 +1,25 @@
 # Database
 
-Postgres 16 is the primary store (Supabase in production, embedded Postgres in tests). SQLite is used for the offline desktop mode with a reduced schema.
+Stuby is **local-first with SQLite** (desktop, standalone, and default local dev) and **cloud-sync-ready for PostgreSQL 16 / Supabase** (hosted server and future cloud synchronization). Both engines share aligned schemas and UUID account identities.
 
 ## 1. Files
 
 | Path | Purpose |
 |---|---|
-| `crates/stuby-storage/migrations/0001_baseline.sql` | Core learning schema, roles, RLS |
-| `crates/stuby-storage/migrations/0002_opportunities_and_profiles.sql` | `opportunities`, `tracked_opportunities`, `peer_profiles`, admin/role columns |
-| `crates/stuby-storage/migrations_sqlite/0001_local.sql` | Offline subset |
+| `crates/stuby-storage/migrations/0001_baseline.sql` | Core learning schema, roles, RLS (Postgres) |
+| `crates/stuby-storage/migrations/0002_opportunities_and_profiles.sql` | `opportunities`, `tracked_opportunities`, `peer_profiles`, admin/role columns (Postgres) |
+| `crates/stuby-storage/migrations/0003_accounts_and_sync.sql` | Multi-account auth columns on `app_users`, `sync_state`, `sync_outbox` with forced RLS (Postgres) |
+| `crates/stuby-storage/migrations_sqlite/0001_local.sql` | Core local learning schema (SQLite) |
+| `crates/stuby-storage/migrations_sqlite/0002_accounts_and_sync.sql` | Multi-account local auth columns on `app_users`, `sync_state`, `sync_outbox` (SQLite) |
+| `crates/stuby-storage/migrations_sqlite/0003_profiles_and_opportunities.sql` | `opportunities`, `tracked_opportunities`, `peer_profiles` for local-first offline parity (SQLite) |
 | `scripts/db/create_app_role.sql` | Creates the restricted `belajar_app` login role (name predates the rename) |
 
-## 2. Tables (as of `alpha`)
+## 2. Tables
 
-Postgres: `app_users`, `sessions`, `subjects`, `documents`, `chunks`, `notes`, `quizzes`, `questions`, `attempts`, `answers`, `study_events`, `jobs`, `settings`, `chat_sessions`, `chat_messages`, `ask_sessions`, `player`, `achievements`, `concepts`, `cards`, `game_runs`, `game_turns`, `mastery`, `evidence`, `quests`, `mindmaps`, `opportunities`, `tracked_opportunities`, `peer_profiles`.
+- **Postgres:** `app_users`, `sessions`, `sync_state`, `sync_outbox`, `subjects`, `documents`, `chunks`, `notes`, `quizzes`, `questions`, `attempts`, `answers`, `study_events`, `jobs`, `settings`, `chat_sessions`, `chat_messages`, `ask_sessions`, `player`, `achievements`, `concepts`, `cards`, `game_runs`, `game_turns`, `mastery`, `evidence`, `quests`, `mindmaps`, `opportunities`, `tracked_opportunities`, `peer_profiles`.
+- **SQLite (local-first):** Central `stuby.db` holds `app_users` (UUID, `email`, `display_name`, Argon2id `password_hash`, `cloud_user_id`, `sync_status`, `last_synced_at`, `updated_at`, `deleted_at`), `sessions`, `sync_state`, and `sync_outbox`. Each signed-up user's study tables live in an isolated per-user SQLite file at `<data_dir>/users/<user_id>.db` (community opportunity/profile tables remain Postgres-only).
 
-SQLite has the same list minus the three opportunity/profile tables.
-
-Eleven `CREATE POLICY` statements exist across the migrations. Run `\d+ <table>` in `psql` for the authoritative definition of any table; this document does not copy column lists because they change.
+Run `\d+ <table>` in `psql` or `.schema` in `sqlite3` for the authoritative definition of any table.
 
 ## 3. Security model
 
@@ -46,7 +48,7 @@ Eleven `CREATE POLICY` statements exist across the migrations. Run `\d+ <table>`
 
 | # | Name | Contents |
 |---|---|---|
-| 0003 | `accounts` | email (citext, unique), `email_verified_at`, `password_hash`, `display_name`, `status`; `email_verifications`, `password_resets`, `login_attempts`, `security_events` |
+| 0003 | `accounts_and_sync` *(shipped)* | Multi-account `app_users` columns (`email`, `display_name`, `password_hash`, `cloud_user_id`, `sync_status`, `last_synced_at`, `updated_at`, `deleted_at`), `sync_state`, `sync_outbox` |
 | 0004 | `uploads_and_chunks` | file hash, mime, size, page and offset columns on `chunks`, `tsvector` + GIN index |
 | 0005 | `reminders_notifications` | `reminders`, `notifications` |
 | 0006 | `teams` | `team_posts`, `team_requests`, `team_members`, `team_checklist_items`; GIN indexes on skill arrays |

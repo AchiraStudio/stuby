@@ -11,17 +11,22 @@ use std::time::Duration;
 
 use axum::Json;
 use axum::body::Bytes;
-use axum::extract::{ConnectInfo, Path, State};
+use axum::extract::{ConnectInfo, Extension, Path, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use serde_json::{Value, json};
 use stuby_application::{AppError, handlers};
+use stuby_storage::{AccountError, AccountStore, CreateAccountInput, Uuid};
 
-use crate::auth::{hash_token, new_token};
+use crate::auth::{hash_password, hash_token, new_token, verify_password_hash};
 use crate::state::ApiState;
 
 const COOKIE: &str = "sid";
+
+/// Request extension populated by [`require_auth`] with the active session's user UUID.
+#[derive(Clone, Copy, Debug)]
+pub struct AuthenticatedUserId(pub Uuid);
 
 fn error_body(status: StatusCode, message: &str) -> Response {
     (status, Json(json!({ "error": message }))).into_response()
@@ -58,32 +63,118 @@ fn set_cookie(state: &ApiState, value: &str, max_age: u64) -> HeaderValue {
     HeaderValue::from_str(&cookie).unwrap_or_else(|_| HeaderValue::from_static(""))
 }
 
-/// Is this request logged in? (A live server-side session that belongs to the configured owner.)
-pub async fn is_authenticated(state: &ApiState, headers: &HeaderMap) -> bool {
-    let Some(token) = cookie_value(headers) else {
-        return false;
-    };
+/// Resolve the live session's user UUID, if any.
+pub async fn authenticated_user_id(state: &ApiState, headers: &HeaderMap) -> Option<Uuid> {
+    let token = cookie_value(headers)?;
     let now = stuby_application::util::now();
     match state.sessions.lookup(&hash_token(&token), now).await {
-        Ok(Some(user)) => user == state.app.db.user_id(),
-        Ok(None) => false,
+        Ok(Some(user)) => Some(user),
+        Ok(None) => None,
         Err(e) => {
             tracing::error!(error = %e, "session lookup failed");
-            false
+            None
         }
     }
+}
+
+/// Is this request logged in? (A live server-side session belonging to any local or owner account.)
+pub async fn is_authenticated(state: &ApiState, headers: &HeaderMap) -> bool {
+    authenticated_user_id(state, headers).await.is_some()
 }
 
 /// Middleware: 401 `{"error":"Belum login"}` unless the request carries a live session.
 pub async fn require_auth(
     State(state): State<ApiState>,
-    request: axum::extract::Request,
+    mut request: axum::extract::Request,
     next: Next,
 ) -> Response {
-    if is_authenticated(&state, request.headers()).await {
+    if let Some(uid) = authenticated_user_id(&state, request.headers()).await {
+        request.extensions_mut().insert(AuthenticatedUserId(uid));
         next.run(request).await
     } else {
         error_body(StatusCode::UNAUTHORIZED, "Belum login")
+    }
+}
+
+fn json_string_field(body: &Value, key: &str) -> String {
+    body.get(key)
+        .map(|v| v.as_str().map_or_else(|| v.to_string(), str::to_owned))
+        .unwrap_or_default()
+}
+
+/// `POST /api/signup` (and `/api/v1/auth/signup`): create a local account with Argon2id password
+/// hashing, initialize cloud-sync metadata, and sign in immediately with a session cookie.
+pub async fn signup(
+    State(state): State<ApiState>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    if state.limiter.limited(&client_key(&state, &headers, peer)) {
+        return error_body(
+            StatusCode::TOO_MANY_REQUESTS,
+            "Terlalu banyak percobaan. Coba lagi sebentar.",
+        );
+    }
+    let Ok(parsed) = serde_json::from_slice::<Value>(&body) else {
+        return error_body(StatusCode::BAD_REQUEST, "JSON tidak valid");
+    };
+    let display_name = json_string_field(&parsed, "display_name");
+    let email = json_string_field(&parsed, "email");
+    let password = json_string_field(&parsed, "password");
+
+    if password.chars().count() < 8 {
+        return error_body(StatusCode::BAD_REQUEST, "Kata sandi minimal 8 karakter");
+    }
+    if password.chars().count() > 128 {
+        return error_body(StatusCode::BAD_REQUEST, "Kata sandi terlalu panjang");
+    }
+
+    let password_hash = match hash_password(password).await {
+        Ok(h) => h,
+        Err(e) => {
+            tracing::error!(error = %e, "password hashing failed");
+            return error_body(StatusCode::INTERNAL_SERVER_ERROR, "Kesalahan server");
+        }
+    };
+
+    let now = stuby_application::util::now();
+    let store = AccountStore::from_db(&state.app.db);
+    let account = match store
+        .create_account(
+            CreateAccountInput {
+                email,
+                display_name,
+                password_hash,
+            },
+            now,
+        )
+        .await
+    {
+        Ok(acc) => acc,
+        Err(AccountError::EmailTaken) => {
+            return error_body(StatusCode::CONFLICT, "Email sudah terdaftar");
+        }
+        Err(AccountError::InvalidInput(msg)) => {
+            return error_body(StatusCode::BAD_REQUEST, &msg);
+        }
+        Err(AccountError::Storage(e)) => {
+            tracing::error!(error = %e, "account creation failed");
+            return error_body(StatusCode::INTERNAL_SERVER_ERROR, "Kesalahan server");
+        }
+    };
+
+    match start_session_for(&state, account.id, &headers).await {
+        Ok(cookie) => {
+            let mut response = (
+                StatusCode::CREATED,
+                Json(json!({ "ok": true, "user": account })),
+            )
+                .into_response();
+            response.headers_mut().insert(header::SET_COOKIE, cookie);
+            response
+        }
+        Err(response) => response,
     }
 }
 
@@ -99,19 +190,48 @@ pub async fn login(
             "Terlalu banyak percobaan. Coba lagi sebentar.",
         );
     }
-    let password = serde_json::from_slice::<Value>(&body)
-        .ok()
-        .and_then(|v| {
-            v.get("password")
-                .map(|p| p.as_str().map_or_else(|| p.to_string(), str::to_owned))
-        })
-        .unwrap_or_default();
+    let parsed = serde_json::from_slice::<Value>(&body).unwrap_or(Value::Null);
+    let email = json_string_field(&parsed, "email");
+    let password = json_string_field(&parsed, "password");
+
+    let store = AccountStore::from_db(&state.app.db);
+
+    if !email.trim().is_empty() {
+        let found = match store.find_by_email(&email).await {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!(error = %e, "account lookup failed");
+                return error_body(StatusCode::INTERNAL_SERVER_ERROR, "Kesalahan server");
+            }
+        };
+        let Some(record) = found else {
+            // Spend comparable work via state.auth.verify to avoid trivial timing side channels.
+            let _ = state.auth.verify(password).await;
+            return error_body(StatusCode::UNAUTHORIZED, "Email atau kata sandi salah");
+        };
+        if !verify_password_hash(password, record.password_hash).await {
+            return error_body(StatusCode::UNAUTHORIZED, "Email atau kata sandi salah");
+        }
+        return match start_session_for(&state, record.account.id, &headers).await {
+            Ok(cookie) => {
+                let mut response =
+                    Json(json!({ "ok": true, "user": record.account })).into_response();
+                response.headers_mut().insert(header::SET_COOKIE, cookie);
+                response
+            }
+            Err(response) => response,
+        };
+    }
+
+    // Legacy single-owner password login (kept for backward compatibility and server admin env).
     if !state.auth.verify(password).await {
         return error_body(StatusCode::UNAUTHORIZED, "Password salah");
     }
-    match start_session(&state, &headers).await {
+    let owner_id = state.app.db.user_id();
+    let user = store.find_by_id(owner_id).await.ok().flatten();
+    match start_session_for(&state, owner_id, &headers).await {
         Ok(cookie) => {
-            let mut response = Json(json!({ "ok": true })).into_response();
+            let mut response = Json(json!({ "ok": true, "user": user })).into_response();
             response.headers_mut().insert(header::SET_COOKIE, cookie);
             response
         }
@@ -119,8 +239,12 @@ pub async fn login(
     }
 }
 
-/// Creates a server-side session for the owner and returns the `Set-Cookie` value.
-async fn start_session(state: &ApiState, headers: &HeaderMap) -> Result<HeaderValue, Response> {
+/// Creates a server-side session for `user_id` and returns the `Set-Cookie` value.
+async fn start_session_for(
+    state: &ApiState,
+    user_id: Uuid,
+    headers: &HeaderMap,
+) -> Result<HeaderValue, Response> {
     let token = new_token();
     let user_agent = headers
         .get(header::USER_AGENT)
@@ -129,7 +253,7 @@ async fn start_session(state: &ApiState, headers: &HeaderMap) -> Result<HeaderVa
     if let Err(e) = state
         .sessions
         .create(
-            state.app.db.user_id(),
+            user_id,
             &hash_token(&token),
             now,
             state.auth.session_seconds,
@@ -160,7 +284,7 @@ pub async fn local_login(
     if !allowed {
         return error_body(StatusCode::FORBIDDEN, "Tidak diizinkan");
     }
-    match start_session(&state, &headers).await {
+    match start_session_for(&state, state.app.db.user_id(), &headers).await {
         Ok(cookie) => {
             let mut response = (StatusCode::FOUND, [(header::LOCATION, "/")]).into_response();
             response.headers_mut().insert(header::SET_COOKIE, cookie);
@@ -185,7 +309,25 @@ pub async fn logout(State(state): State<ApiState>, headers: HeaderMap) -> Respon
 }
 
 pub async fn session(State(state): State<ApiState>, headers: HeaderMap) -> Json<Value> {
-    Json(json!({ "authenticated": is_authenticated(&state, &headers).await }))
+    let store = AccountStore::from_db(&state.app.db);
+    let has_accounts = store.has_registered_accounts().await.unwrap_or(false);
+    let local_mode = state.app.db.is_local();
+    if let Some(uid) = authenticated_user_id(&state, &headers).await {
+        let user = store.find_by_id(uid).await.ok().flatten();
+        Json(json!({
+            "authenticated": true,
+            "has_accounts": has_accounts,
+            "local_mode": local_mode,
+            "user": user
+        }))
+    } else {
+        Json(json!({
+            "authenticated": false,
+            "has_accounts": has_accounts,
+            "local_mode": local_mode,
+            "user": Value::Null
+        }))
+    }
 }
 
 /// The legacy UI polled "is the home PC online". The server now owns the data, so it is always "on".
@@ -215,8 +357,36 @@ pub fn app_error_response(error: &AppError) -> Response {
     }
 }
 
+fn is_mutating_rpc(action: &str) -> bool {
+    const PREFIXES: &[&str] = &[
+        "create_",
+        "update_",
+        "delete_",
+        "save_",
+        "log_",
+        "review_",
+        "submit_",
+        "reset_",
+        "rename_",
+        "move_",
+        "toggle_",
+        "archive_",
+        "cards_add",
+        "cards_edit",
+        "cards_delete",
+        "cards_review",
+        "notes_save",
+        "play_start",
+        "play_turn",
+        "play_finish",
+        "chat_send",
+    ];
+    PREFIXES.iter().any(|p| action.starts_with(p))
+}
+
 pub async fn rpc(
     State(state): State<ApiState>,
+    Extension(AuthenticatedUserId(uid)): Extension<AuthenticatedUserId>,
     Path(action): Path<String>,
     body: Bytes,
 ) -> Response {
@@ -236,13 +406,29 @@ pub async fn rpc(
     } else {
         json!({})
     };
+    let user_app = match state.app.for_user(uid).await {
+        Ok(app) => app,
+        Err(e) => {
+            tracing::error!(error = %e, user_id = %uid, "failed to open user workspace");
+            return error_body(StatusCode::INTERNAL_SERVER_ERROR, "Kesalahan server");
+        }
+    };
     match tokio::time::timeout(
         timeout_for(&action),
-        handlers::dispatch(&state.app, &action, &params, None),
+        handlers::dispatch(&user_app, &action, &params, None),
     )
     .await
     {
-        Ok(Ok(data)) => Json(json!({ "ok": true, "data": data })).into_response(),
+        Ok(Ok(data)) => {
+            if is_mutating_rpc(&action) {
+                let store = AccountStore::from_db(&state.app.db);
+                let now = stuby_application::util::now();
+                let _ = store
+                    .enqueue_outbox(uid, "rpc", &action, "mutation", Some(&params), now)
+                    .await;
+            }
+            Json(json!({ "ok": true, "data": data })).into_response()
+        }
         Ok(Err(error)) => app_error_response(&error),
         Err(_) => error_body(
             StatusCode::GATEWAY_TIMEOUT,
