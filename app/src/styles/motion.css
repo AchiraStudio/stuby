@@ -1,0 +1,73 @@
+/*
+ * The app's motion layer. One vocabulary everywhere:
+ *   press    a control sinks while held and springs back
+ *   hover    it rises a pixel and its icon swells (mouse only)
+ *   arrive   a page slides in once; the items of a list follow one another
+ *   measure  bars grow to their value
+ *   confirm  a pressed or checked control pops its icon; a tap leaves a ripple
+ * All movement lives inside `prefers-reduced-motion: no-preference`. With reduced motion the app keeps
+ * its colour changes and nothing travels. It uses `scale` and `translate`, not `transform`, so it
+ * composes with whatever a component already does with `transform`.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  /* `:root` raises these just above one-class component rules, so every control shares one feel. */
+  :root :is(button, a[href], [role='tab'], summary):not(:disabled) {
+    transition:
+      scale 380ms var(--ease-spring),
+      translate 380ms var(--ease-spring),
+      transform 240ms var(--ease-out),
+      background-color var(--dur-fast) ease,
+      border-color var(--dur-fast) ease,
+      color var(--dur-fast) ease,
+      box-shadow var(--dur-med) ease,
+      opacity var(--dur-fast) ease;
+  }
+  :root :is(button, a[href], [role='tab'], summary):not(:disabled):active {
+    scale: 0.96;
+    transition-duration: 90ms;
+  }
+  :root :is(button, a[href]) > svg { transition: scale 380ms var(--ease-spring), rotate 380ms var(--ease-spring), translate 380ms var(--ease-spring); }
+
+  @media (hover: hover) {
+    :root :is(button, a[href]):not(:disabled):hover { translate: 0 -1px; }
+    :root :is(button, a[href]):not(:disabled):hover > svg:first-child { scale: 1.14; rotate: -4deg; }
+  }
+
+  input, textarea, select { transition: border-color var(--dur-fast) ease, box-shadow var(--dur-med) ease; }
+
+  [aria-pressed='true'] > svg,
+  [aria-checked='true'] > svg { animation: motion-pop 460ms var(--ease-spring); }
+
+  .page-enter { animation: motion-page 320ms var(--ease-out) backwards; }
+
+  [data-stagger] > * { animation: motion-rise 460ms var(--ease-out) backwards; }
+  [data-stagger] > :nth-child(2) { animation-delay: 50ms; }
+  [data-stagger] > :nth-child(3) { animation-delay: 100ms; }
+  [data-stagger] > :nth-child(4) { animation-delay: 150ms; }
+  [data-stagger] > :nth-child(5) { animation-delay: 200ms; }
+  [data-stagger] > :nth-child(6) { animation-delay: 250ms; }
+  /* Capped: a long list must not keep the reader waiting. */
+  [data-stagger] > :nth-child(n + 7) { animation-delay: 300ms; }
+
+  [data-grow='y'] { transform-origin: bottom; animation: motion-grow-y 720ms var(--ease-out) 120ms backwards; }
+  [data-grow='x'] { transform-origin: left; animation: motion-grow-x 720ms var(--ease-out) 120ms backwards; }
+
+  .tap-ripple {
+    position: fixed;
+    z-index: 2000;
+    width: 56px;
+    height: 56px;
+    margin: -28px 0 0 -28px;
+    border-radius: 50%;
+    background: var(--fill);
+    pointer-events: none;
+    animation: motion-ripple 520ms var(--ease-out) forwards;
+  }
+}
+
+@keyframes motion-pop { from { scale: 0.4; } to { scale: 1; } }
+@keyframes motion-page { from { opacity: 0; translate: 0 12px; } }
+@keyframes motion-rise { from { opacity: 0; translate: 0 18px; scale: 0.98; } }
+@keyframes motion-grow-y { from { scale: 1 0; } }
+@keyframes motion-grow-x { from { scale: 0 1; } }
+@keyframes motion-ripple { from { opacity: 0.38; scale: 0.2; } to { opacity: 0; scale: 1.7; } }

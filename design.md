@@ -1,5 +1,13 @@
 # Stuby: current design direction
 
+## 2026-11-29: motion
+
+The owner asked for smooth, satisfying motion on everything interactive; this raises the old MOTION dial. One vocabulary,
+in `app/src/styles/motion.css`: press and spring, hover lift with icon swell, tap ripple, a gliding pill on the bar and
+section tabs, one page entrance, short list stagger (capped at 300ms), bars that grow, a pop on pressed or checked
+controls. Static content does not lift on hover, so nothing pretends to be clickable. All movement is off under
+`prefers-reduced-motion`. New list or bar: add `data-stagger` or `data-grow="x|y"`.
+
 ## 2026-11-29: the UI follows `stuby-ui-home-v2.figcraft`
 
 The design file (page "Final · 6 areas", plus the v2 screens on pages 01 to 12) is the source for layout. Colours, type and radii are unchanged. Where the notes below disagree with it, the file wins:

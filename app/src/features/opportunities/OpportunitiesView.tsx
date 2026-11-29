@@ -275,7 +275,7 @@ export function OpportunitiesView() {
       )}
 
       {rest.length > 0 && (
-        <ul className={styles.grid}>
+        <ul className={styles.grid} data-stagger>
           {rest.map((o) => {
             const dl = deadlineState(o.deadline);
             const date = new Date(o.deadline * 1000);

@@ -293,3 +293,26 @@
 }
 @keyframes holdRiseCalm { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes holdSinkCalm { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(10px); } }
+
+/* One green pill that travels between items. Without it (nothing measured) the item paints itself. */
+.dock { position: relative; }
+.glider {
+  position: absolute;
+  top: 8px;
+  left: 0;
+  height: 56px;
+  border-radius: 18px;
+  background: var(--fill);
+  pointer-events: none;
+}
+.gliding .item { z-index: 1; }
+.gliding .item.active:not([data-no-glide]) { background: transparent; }
+.item > svg { transition: transform 420ms var(--ease-spring), scale 380ms var(--ease-spring); }
+.item.active > svg { transform: translateY(-1px) scale(1.12); }
+.compact .raised:active { scale: 0.88; }
+@media (prefers-reduced-motion: no-preference) {
+  .glider { transition: transform 520ms var(--ease-spring), width 520ms var(--ease-spring); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .item > svg, .item.active > svg { transform: none; transition: none; }
+}

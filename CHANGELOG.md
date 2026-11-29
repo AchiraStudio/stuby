@@ -8,6 +8,7 @@ Format penulisan mengikuti pedoman [Keep a Changelog](https://keepachangelog.com
 ## [Belum dirilis]
 
 ### Berubah
+- **Gerak di seluruh aplikasi** (`styles/motion.css`): tombol tertekan lalu memantul, ikon membesar saat disorot, riak saat diketuk, pil hijau meluncur di bilah bawah dan tab Materi, halaman masuk bergeser, daftar muncul berurutan, batang tumbuh. Semua gerak mati bila perangkat meminta gerak dikurangi.
 - **UI baru dari berkas desain `stuby-ui-home-v2`** (cabang `beta`). Bilah atas baru (cari, notifikasi, tema, profil) dan bilah bawah tetap: di desktop berisi Beranda, Materi, Komunitas, kolom tanya tutor AI, Peluang, Game, Lainnya; di ponsel lima tab dengan tutor AI menonjol di tengah. Bilah tidak lagi menghilang sendiri; menu tahan di ponsel tetap ada.
 - Beranda, Materi (rak buku; daftar lengkap pindah ke `/materi/semua`), Game (jalur konsep dari `concepts_list`), Peluang (linimasa dan tiket tenggat), Tutor AI, halaman Lainnya (`/lainnya`), masuk/daftar, Soal Lemah, Kartu Belajar, hasil kuis, Pengaturan, dan 404 mengikuti desain.
 - Slot banner `side` dan `strip` tidak lagi tampil; Beranda hanya punya satu panel sorotan (peluang dari server dan banner `hero`).

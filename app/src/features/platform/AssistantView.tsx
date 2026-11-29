@@ -102,7 +102,7 @@ export function AssistantView() {
               {tr('Tambah materi')}
             </Link>
           </div>
-          <ul className={`${kit.rows} ${styles.suggestions}`}>
+          <ul className={`${kit.rows} ${styles.suggestions}`} data-stagger>
             {SUGGESTIONS.map((s) => (
               <li key={s.title}>
                 <button type="button" className={kit.row} onClick={() => ask(tr(s.title))}>

@@ -264,7 +264,7 @@ export function DashboardView() {
             <Spotlight phone={false} />
             {calendar}
           </div>
-          <div className={styles.bottom}>
+          <div className={styles.bottom} data-stagger>
             {next}
             {streak}
             {community}
@@ -293,7 +293,7 @@ function StudyCalendar({ data, tasks, phone }: { data: DashboardResponse; tasks:
         <span className={kit.muted}>{month}</span>
       </div>
 
-      <ol className={styles.week}>
+      <ol className={styles.week} data-stagger>
         {weekOf(today).map((d) => {
           const key = isoDay(d);
           const isToday = key === isoDay(today);
@@ -314,7 +314,7 @@ function StudyCalendar({ data, tasks, phone }: { data: DashboardResponse; tasks:
       {tasks.length === 0 ? (
         <p className={styles.noTasks}>{t('Belum ada sesi. Daftarnya muncul setelah unggahan pertamamu.')}</p>
       ) : (
-        <ul className={kit.rows}>
+        <ul className={kit.rows} data-stagger>
           {tasks.map((task, i) => (
             <li key={task.key} className={styles.task}>
               <span className={kit.rowText}>
@@ -411,7 +411,7 @@ function Streak({ model, scores }: { model: DashboardModel; scores: MaterialScor
           {scores.map((s) => (
             <li key={s.name}>
               <span className={styles.track} aria-hidden="true">
-                <span style={{ height: `${Math.max(4, Math.min(100, s.pct))}%` }} />
+                <span data-grow="y" style={{ height: `${Math.max(4, Math.min(100, s.pct))}%` }} />
               </span>
               <strong>{s.pct}%</strong>
               <span className={styles.barName} title={s.name}>

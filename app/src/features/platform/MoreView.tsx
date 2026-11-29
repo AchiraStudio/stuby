@@ -18,7 +18,7 @@ export function MoreView() {
   return (
     <div className={styles.more}>
       <h1 className={kit.headTitle}>{t('Lainnya')}</h1>
-      <ul className={`${kit.card} ${styles.moreGrid}`}>
+      <ul className={`${kit.card} ${styles.moreGrid}`} data-stagger>
         {phone && shell?.openSearch && (
           <li>
             <button type="button" className={kit.row} onClick={shell.openSearch}>

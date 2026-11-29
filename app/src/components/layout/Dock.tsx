@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
+import { useGlider } from '../../hooks/useGlider';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useI18n } from '../../services/i18n';
 import { Icon } from '../ui/Icon';
@@ -61,6 +62,7 @@ export function Dock() {
   const [hot, setHot] = useState<string | null>(null);
   const [hint, setHint] = useState(false);
 
+  const glider = useGlider<HTMLElement>(`${location.pathname}|${compact}|${t('Beranda')}`);
   const hotRef = useRef<string | null>(null);
   const holdTimer = useRef(0);
   const exitTimer = useRef(0);
@@ -252,6 +254,7 @@ export function Dock() {
           triggers.current[entry.path] = n;
         }}
         aria-current={active ? 'page' : undefined}
+        data-no-glide={raised || undefined}
         className={`${styles.item} ${raised ? styles.raised : ''} ${active ? styles.active : ''}`}
         {...(holds ? holdHandlers(entry.path, entry.label) : {})}
       >
@@ -322,7 +325,12 @@ export function Dock() {
       )}
 
       <div className={styles.wrap} data-app-bar>
-        <nav aria-label={t('Navigasi Utama')} className={`${styles.dock} ${compact ? styles.compact : ''}`}>
+        <nav
+          ref={glider.ref}
+          aria-label={t('Navigasi Utama')}
+          className={`${styles.dock} ${compact ? styles.compact : ''} ${glider.style ? styles.gliding : ''}`}
+        >
+          {glider.style && <span className={styles.glider} style={glider.style} aria-hidden="true" />}
           {compact ? (
             PHONE_BAR.map(item)
           ) : (

@@ -171,3 +171,9 @@ a.row:hover .rowTitle, button.row:hover .rowTitle { color: var(--accent); }
   .splitMain { padding: 24px 20px; }
   .splitSide { padding: 20px 16px; }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .chevron, .rowIcon { transition: translate 380ms var(--ease-spring), scale 380ms var(--ease-spring), rotate 380ms var(--ease-spring); }
+  .row:hover .chevron, .row:focus-visible .chevron { translate: 5px 0; }
+  .row:hover .rowIcon { scale: 1.1; rotate: -5deg; }
+}

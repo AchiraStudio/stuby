@@ -151,7 +151,7 @@ export function GamesHub() {
           {data.quests.length === 0 ? (
             <p className={kit.inkMuted}>{tr('Belum ada misi hari ini.')}</p>
           ) : (
-            <ul className={styles.quests}>
+            <ul className={styles.quests} data-stagger>
               {data.quests.map((q) => (
                 <li key={q.key}>
                   <Icon name={q.done ? 'check-circle' : 'target'} size={20} />
@@ -182,7 +182,7 @@ export function GamesHub() {
             </div>
           </section>
 
-          <div className={styles.modes}>
+          <div className={styles.modes} data-stagger>
             {data.modes.map((m) => (
               <button key={m.key} type="button" className={styles.modeCard} onClick={() => setPicked(m)} data-mode={m.key}>
                 <Icon name={MODE_ICON[m.key] ?? 'game'} size={36} />

@@ -164,7 +164,7 @@ export function MaterialsShelf() {
         </section>
       ) : (
         <>
-          <ul className={styles.shelf} aria-label={tr('Rak materi')} data-scroll-x>
+          <ul className={styles.shelf} data-stagger aria-label={tr('Rak materi')} data-scroll-x>
             {docs.slice(0, ON_SHELF).map((d, i) => (
               <li key={d.id}>
                 <Link to={`/materi/${d.id}`} className={`${styles.cover} ${styles[COVERS[i % COVERS.length] as string]}`}>
@@ -173,7 +173,7 @@ export function MaterialsShelf() {
                   <span className={styles.figure}>{coverFigure(d)}</span>
                   <span className={styles.coverLine}>{coverLine(d)}</span>
                   <span className={styles.meter} aria-hidden="true">
-                    <span style={{ width: `${accuracy[d.id] ?? d.job_progress ?? 0}%` }} />
+                    <span data-grow="x" style={{ width: `${accuracy[d.id] ?? d.job_progress ?? 0}%` }} />
                   </span>
                 </Link>
               </li>
@@ -213,7 +213,7 @@ export function MaterialsShelf() {
               <h2 id="shelf-ways" className={kit.cardTitle}>
                 {tr('Pelajari dengan caramu')}
               </h2>
-              <ul className={styles.ways}>
+              <ul className={styles.ways} data-stagger>
                 {WAYS.map((w) => (
                   <li key={w.tab}>
                     <button type="button" className={kit.row} onClick={() => navigate(`/materi/${current.id}?tab=${w.tab}`)}>

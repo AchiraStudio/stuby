@@ -51,7 +51,9 @@ export function AppShell() {
             }
           >
             <RouteErrorBoundary resetKey={location.pathname}>
-              <Outlet context={{ openSearch: () => setCommandOpen(true) }} />
+              <div key={location.pathname} className="page-enter">
+                <Outlet context={{ openSearch: () => setCommandOpen(true) }} />
+              </div>
             </RouteErrorBoundary>
           </Suspense>
         </PageContainer>
