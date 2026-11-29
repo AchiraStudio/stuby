@@ -1,0 +1,173 @@
+/*
+ * Shapes shared by the redesigned screens (design file: "Final · 6 areas"): rounded white cards, the
+ * dark "ink" panel, 12px-radius buttons, pill chips and list rows. Feature stylesheets add layout only.
+ */
+.card {
+  min-width: 0;
+  background: var(--card);
+  border: 1.5px solid var(--card-border);
+  border-radius: var(--radius-xl);
+  padding: 22px 24px;
+}
+
+.ink {
+  /* The dark panel stays dark in both themes, so its text colours are fixed. */
+  background: #313532;
+  color: #F4F6EE;
+  border-radius: var(--radius-xl);
+}
+:global(:root[data-theme='dark']) .ink { background: #1F2521; }
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light'])) .ink { background: #1F2521; }
+}
+.inkMuted { color: #B9C2B3; }
+.inkAccent { color: var(--fill); }
+
+.cardHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-bottom: 12px;
+}
+.cardTitle { font-size: 1.375rem; line-height: 1.3; font-weight: 800; letter-spacing: -0.02em; }
+.link { font-size: var(--text-sm); font-weight: 700; color: var(--accent); text-decoration: none; }
+.link:hover { text-decoration: underline; }
+.muted { color: var(--text-muted); font-size: var(--text-sm); }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 20px;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 650;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: border-color var(--dur-fast) ease, transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast) ease;
+}
+.btn:hover { border-color: var(--text-primary); }
+.btn:active { transform: scale(0.97); }
+.btn:disabled { opacity: 0.55; cursor: default; }
+.primary { border-color: transparent; background: var(--fill); color: var(--on-fill); font-weight: 750; }
+.primary:hover { border-color: var(--on-fill); }
+.onInk { border-color: #B9C2B3; color: #F4F6EE; }
+.onInk:hover { border-color: #F4F6EE; }
+.onInk.primary { border-color: transparent; color: var(--on-fill); }
+.block { width: 100%; }
+
+.rows { list-style: none; margin: 0; padding: 0; }
+.rows > li + li { border-top: 1px solid var(--border-subtle); }
+.row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 64px;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+a.row:hover .rowTitle, button.row:hover .rowTitle { color: var(--accent); }
+.rowText { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.rowTitle { font-size: var(--text-md); font-weight: 650; line-height: 1.35; overflow-wrap: anywhere; }
+.rowHint { font-size: var(--text-sm); color: var(--text-muted); line-height: 1.4; }
+.rowIcon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-md);
+  background: var(--tint-leaf);
+  color: var(--text-primary);
+}
+.chevron { flex: none; color: var(--text-muted); }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 650;
+  text-decoration: none;
+  cursor: pointer;
+}
+.chipOn { border-color: transparent; background: var(--fill); color: var(--on-fill); }
+
+/* A page heading: title and one line under it, actions on the right. */
+.head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  margin-bottom: 20px;
+}
+.headTitle { margin: 0; font-size: 2rem; line-height: 1.2; font-weight: 800; letter-spacing: -0.03em; }
+.headSub { margin: 4px 0 0; max-width: 62ch; color: var(--text-secondary); }
+.headActions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* The centred "nothing here yet" block, with the panda. */
+.hollow {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 40px 0;
+  text-align: center;
+}
+.hollow h2 { font-size: var(--text-3xl); line-height: 1.2; font-weight: 800; letter-spacing: -0.03em; }
+.hollow p { color: var(--text-secondary); }
+.hollow .headActions { justify-content: center; margin-top: 6px; }
+
+@media (max-width: 768px) {
+  .card { padding: 18px 16px; }
+  .headTitle { font-size: 1.75rem; }
+  .hollow h2 { font-size: var(--text-2xl); }
+}
+
+/* Dark panel and white panel meeting on a slanted seam (see SplitHero). */
+.split { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 8px; }
+.splitMain { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; min-width: 0; padding: 32px 48px 32px 40px; }
+.splitSide { display: flex; flex-direction: column; justify-content: center; gap: 12px; min-width: 0; padding: 28px 28px; border-radius: var(--radius-xl); background: var(--card); }
+.splitBig { font-size: clamp(2rem, 1.2rem + 2vw, 2.75rem); font-weight: 800; line-height: 1.1; letter-spacing: -0.03em; }
+.splitActions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 8px; }
+.figures { display: flex; flex-wrap: wrap; gap: 28px; margin: 0; }
+.figures > div { display: grid; }
+.figures dd { order: -1; margin: 0; font-size: 2rem; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.figures dt { font-size: var(--text-sm); color: var(--text-muted); }
+
+@media (min-width: 901px) {
+  .splitMain { margin-right: -36px; border-radius: 24px 0 0 24px; clip-path: polygon(0 0, calc(100% - 36px) 0, 100% 100%, 0 100%); }
+  .splitSide { padding-left: 64px; border-radius: 0 24px 24px 0; clip-path: polygon(0 0, 100% 0, 100% 100%, 36px 100%); }
+}
+@media (max-width: 900px) {
+  .split { grid-template-columns: minmax(0, 1fr); }
+  .splitMain { padding: 24px 20px; }
+  .splitSide { padding: 20px 16px; }
+}

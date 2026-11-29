@@ -1,9 +1,9 @@
 .container {
   width: 100%;
   margin: 0 auto;
-  /* The bottom space keeps the last content clear of the floating dock when it is showing. */
-  padding: 20px max(20px, env(safe-area-inset-right, 0)) calc(var(--dock-height) + var(--dock-gap) * 2 + env(safe-area-inset-bottom, 0px) + 28px)
-    max(20px, env(safe-area-inset-left, 0));
+  /* The bottom space keeps the last content clear of the bottom bar. */
+  padding: 4px max(32px, env(safe-area-inset-right, 0px)) calc(var(--dock-height) + var(--dock-gap) * 2 + env(safe-area-inset-bottom, 0px))
+    max(32px, env(safe-area-inset-left, 0px));
   outline: none;
 }
 
@@ -11,9 +11,9 @@
 .standard { max-width: 980px; }
 
 /* Pages cap their own width (reading and form pages stay narrow); this is only the ceiling. */
-.wide { max-width: 1280px; }
+.wide { max-width: 1440px; }
 .full { max-width: 100%; }
 
 @media (max-width: 768px) {
-  .container { padding: 14px 16px calc(var(--dock-height) + var(--dock-gap) * 2 + env(safe-area-inset-bottom, 0px) + 24px) 16px; }
+  .container { padding: 14px 16px calc(var(--dock-height) + var(--dock-gap) * 2 + env(safe-area-inset-bottom, 0px) + 8px); }
 }

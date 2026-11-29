@@ -7,11 +7,8 @@ import {
   ErrorState,
   Icon,
   Input,
-  PageHeader,
   Skeleton,
   StatusBadge,
-  SurfaceCard,
-  Tabs,
   useToast,
 } from '../../components/ui';
 import { ApiError } from '../../services/api/client';
@@ -20,7 +17,8 @@ import { fetchOpportunities, fetchTracked, trackOpportunity, untrack } from './a
 import type { Opportunity, TrackedOpportunity } from './types';
 import { categoryLabel, deadlineState, formatDeadline, safeUrl } from './utils';
 import styles from './Opportunities.module.css';
-import { tr } from '../../services/i18n';
+import kit from '../../components/ui/kit.module.css';
+import { currentLocale, tr } from '../../services/i18n';
 
 type CategoryTab = 'all' | 'scholarship' | 'competition' | 'saved';
 type StatusFilter = 'all' | 'open' | 'soon' | 'closed';
@@ -124,39 +122,94 @@ export function OpportunitiesView() {
 
   const selected = items?.find((o) => o.id === openId) ?? null;
 
+  // The one that closes first gets the ticket; closed listings never do.
+  const featured = visible.find((o) => deadlineState(o.deadline).kind !== 'closed') ?? null;
+  const rest = visible.filter((o) => o !== featured);
+  const upcoming = visible.filter((o) => deadlineState(o.deadline).kind !== 'closed').slice(0, 5);
+
+  const saveButton = (o: Opportunity, className: string) => {
+    const saved = trackedByOpp.has(o.id);
+    return (
+      <button type="button" className={className} disabled={busyId === o.id} aria-pressed={saved} onClick={() => void toggleSave(o)}>
+        <Icon name="bookmark" size={16} />
+        {saved ? tr('Tersimpan') : tr('Simpan')}
+      </button>
+    );
+  };
+
   return (
     <div className={styles.page}>
-      <PageHeader
-        eyebrow={tr('Beasiswa & Peluang')}
-        title={tr('Beasiswa & Peluang')}
-        description={tr('Beasiswa dan kompetisi yang tercatat di server. Selalu periksa syarat dan tanggal di situs resmi penyelenggara sebelum mendaftar.')}
-      />
-
-      <div className={styles.trust} role="note">
-        <Icon name="shield" size={18} />
+      <header className={kit.head}>
         <div>
-          <strong>{tr('Cara membaca daftar ini')}</strong>
-          <p>
-            {tr('Status “Dibuka / Ditutup” dihitung dari tanggal batas yang tercatat. Data ini belum memiliki status verifikasi sumber, jadi anggap sebagai petunjuk awal dan konfirmasi ke situs resmi. Stuby tidak menjamin kelayakan, pendanaan, atau penerimaan.')}
-          </p>
+          <h1 className={kit.headTitle}>{tr('Peluang')}</h1>
+          <p className={kit.headSub}>{tr('Beasiswa dan kompetisi, diurutkan dari yang paling cepat ditutup.')}</p>
         </div>
-      </div>
+      </header>
+
+      {upcoming.length > 1 && (
+        <ol className={styles.timeline} aria-label={tr('Tenggat terdekat')} data-scroll-x>
+          {upcoming.map((o, i) => (
+            <li key={o.id} data-soon={i < 2 || undefined}>
+              <span className={styles.stamp} aria-hidden="true">
+                {new Date(o.deadline * 1000).getDate()}
+              </span>
+              <span className={styles.stampName}>
+                {new Date(o.deadline * 1000).toLocaleDateString(currentLocale(), { month: 'short' })}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+
+      {featured && (
+        <article className={styles.ticket}>
+          <div className={`${kit.ink} ${styles.ticketMain}`}>
+            <p className={`${styles.ticketEyebrow} ${kit.inkAccent}`}>
+              {tr('Paling cepat ditutup')} · {categoryLabel(featured.category)}
+            </p>
+            <h2 className={styles.ticketTitle}>
+              <button type="button" className={styles.titleBtn} onClick={() => setOpenId(featured.id)}>
+                {featured.title}
+              </button>
+            </h2>
+            <p className={kit.inkMuted}>{featured.organizer || tr('Penyelenggara tidak dicantumkan')}</p>
+            <div className={styles.ticketActions}>
+              <button type="button" className={`${kit.btn} ${kit.onInk} ${kit.primary}`} onClick={() => setOpenId(featured.id)}>
+                {tr('Lihat detail')}
+              </button>
+              {saveButton(featured, `${kit.btn} ${kit.onInk}`)}
+            </div>
+          </div>
+          <div className={styles.ticketStub}>
+            <strong>{Math.max(0, deadlineState(featured.deadline).days)}</strong>
+            <span>{tr('hari lagi')}</span>
+            <small>{formatDeadline(featured.deadline)}</small>
+            {/* The countdown already says this on screen; the status is kept for screen readers. */}
+            <div className="sr-only">
+              <StatusBadge status={STATUS_BADGE[deadlineState(featured.deadline).kind]} label={deadlineState(featured.deadline).label} />
+            </div>
+          </div>
+        </article>
+      )}
 
       <div className={styles.controls}>
-        <Tabs
-          variant="segmented"
-          activeTab={tab}
-          onChange={(id) => setTab(id as CategoryTab)}
-          items={[
-            { id: 'all', label: 'Semua' },
-            { id: 'scholarship', label: 'Beasiswa', icon: 'graduation' },
-            { id: 'competition', label: 'Kompetisi', icon: 'trophy' },
-            { id: 'saved', label: 'Tersimpan', icon: 'bookmark', count: tracked.length },
-          ]}
-        />
-        <div className={styles.filters}>
+        <div className={kit.chips} role="group" aria-label={tr('Jenis peluang')}>
+          {(
+            [
+              ['all', tr('Semua')],
+              ['scholarship', tr('Beasiswa')],
+              ['competition', tr('Kompetisi')],
+              ['saved', `${tr('Tersimpan')} (${tracked.length})`],
+            ] as const
+          ).map(([id, label]) => (
+            <button key={id} type="button" className={`${kit.chip} ${tab === id ? kit.chipOn : ''}`} aria-pressed={tab === id} onClick={() => setTab(id)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className={styles.search}>
           <Input
-            label={tr('Cari')}
+            aria-label={tr('Cari')}
             icon="search"
             type="search"
             placeholder={tr('Nama, penyelenggara, kata kunci')}
@@ -165,6 +218,12 @@ export function OpportunitiesView() {
             clearable
             onClear={() => setSearch('')}
           />
+        </div>
+      </div>
+
+      <details className={styles.more}>
+        <summary>{tr('Filter lain')}</summary>
+        <div className={styles.filters}>
           <Input label={tr('Bidang / jurusan')} placeholder={tr('mis. Teknik, Kedokteran')} value={major} onChange={(e) => setMajor(e.target.value)} />
           <div className={styles.statusField}>
             <label htmlFor="opp-status" className={styles.fieldLabel}>
@@ -183,7 +242,7 @@ export function OpportunitiesView() {
             />
           </div>
         </div>
-      </div>
+      </details>
 
       {trackedUnavailable && tab === 'saved' && (
         <div className={styles.note} role="status">
@@ -195,7 +254,7 @@ export function OpportunitiesView() {
       {loading && !items && (
         <div className={styles.grid} aria-busy="true" aria-label={tr('Memuat peluang')}>
           {[0, 1, 2, 3].map((i) => (
-            <Skeleton key={i} height="190px" borderRadius="20px" />
+            <Skeleton key={i} height="120px" borderRadius="16px" />
           ))}
         </div>
       )}
@@ -203,7 +262,7 @@ export function OpportunitiesView() {
 
       {items && visible.length === 0 && (
         <EmptyState
-          icon="graduation"
+          icon={tab === 'saved' ? 'bookmark' : 'graduation'}
           title={tab === 'saved' ? tr('Belum ada peluang tersimpan') : tr('Tidak ada peluang yang cocok')}
           description={
             tab === 'saved'
@@ -215,79 +274,43 @@ export function OpportunitiesView() {
         />
       )}
 
-      {visible.length > 0 && (
+      {rest.length > 0 && (
         <ul className={styles.grid}>
-          {visible.map((o) => {
+          {rest.map((o) => {
             const dl = deadlineState(o.deadline);
-            const saved = trackedByOpp.has(o.id);
+            const date = new Date(o.deadline * 1000);
             return (
-              <li key={o.id}>
-                <SurfaceCard className={`${styles.card} ${dl.kind === 'closed' ? styles.closed : ''}`}>
-                  <div className={styles.cardTop}>
-                    <span className={styles.cat}>
-                      <Icon name={o.category === 'scholarship' ? 'graduation' : 'trophy'} size={14} />
-                      {categoryLabel(o.category)}
-                    </span>
-                    <StatusBadge status={STATUS_BADGE[dl.kind]} label={dl.label} />
-                  </div>
+              <li key={o.id} className={`${styles.card} ${dl.kind === 'closed' ? styles.closed : ''}`}>
+                <div className={styles.when} data-kind={dl.kind} aria-hidden="true">
+                  <strong>{date.getDate()}</strong>
+                  <span>{date.toLocaleDateString(currentLocale(), { month: 'short' })}</span>
+                </div>
+                <div className={styles.body}>
                   <h2 className={styles.cardTitle}>
                     <button type="button" className={styles.titleBtn} onClick={() => setOpenId(o.id)}>
                       {o.title}
                     </button>
                   </h2>
-                  <p className={styles.org}>{o.organizer || tr('Penyelenggara tidak dicantumkan')}</p>
-                  <dl className={styles.facts}>
-                    <div>
-                      <dt>{tr('Batas waktu')}</dt>
-                      <dd>{formatDeadline(o.deadline)}</dd>
-                    </div>
-                    {o.reward && (
-                      <div>
-                        <dt>{tr('Manfaat')}</dt>
-                        <dd>{o.reward}</dd>
-                      </div>
-                    )}
-                  </dl>
-                  {o.target_majors.length > 0 && (
-                    <ul className={styles.chips} aria-label={tr('Bidang sasaran')}>
-                      {o.target_majors.slice(0, 4).map((m) => (
-                        <li key={m}>{m}</li>
-                      ))}
-                      {o.target_majors.length > 4 && <li>+{o.target_majors.length - 4}</li>}
-                    </ul>
-                  )}
+                  <p className={styles.org}>
+                    {o.organizer || tr('Penyelenggara tidak dicantumkan')} · {categoryLabel(o.category)}
+                  </p>
                   <div className={styles.cardFoot}>
-                    <Button size="sm" variant="outline" onClick={() => setOpenId(o.id)}>
-                      {tr('Lihat detail')}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant={saved ? 'secondary' : 'ghost'}
-                      icon="bookmark"
-                      loading={busyId === o.id}
-                      aria-pressed={saved}
-                      onClick={() => void toggleSave(o)}
-                    >
-                      {saved ? tr('Tersimpan') : tr('Simpan')}
-                    </Button>
+                    <StatusBadge status={STATUS_BADGE[dl.kind]} label={dl.label} />
+                    {saveButton(o, styles.save as string)}
                   </div>
-                </SurfaceCard>
+                </div>
               </li>
             );
           })}
         </ul>
       )}
 
-      <SurfaceCard className={styles.soon}>
-        <div className={styles.soonHead}>
-          <Icon name="globe" size={18} />
-          <h2>{tr('Berita pendidikan, magang, dan acara')}</h2>
-          <StatusBadge status="neutral" label={tr('Belum tersedia')} />
-        </div>
-        <p>
-          {tr('Berita, magang, dan acara membutuhkan pengumpulan sumber, penyuntingan, dan verifikasi yang belum ada di server ini. Hanya beasiswa dan kompetisi yang tampil di atas, dan datanya apa adanya dari server.')}
-        </p>
-      </SurfaceCard>
+      <p className={styles.muted}>
+        {tr('Status “Dibuka / Ditutup” dihitung dari tanggal batas yang tercatat. Data ini belum memiliki status verifikasi sumber, jadi anggap sebagai petunjuk awal dan konfirmasi ke situs resmi. Stuby tidak menjamin kelayakan, pendanaan, atau penerimaan.')}
+      </p>
+      <p className={styles.muted}>
+        {tr('Berita pendidikan, magang, dan acara belum tersedia di server ini.')}
+      </p>
 
       <OpportunityDialog
         opp={selected}

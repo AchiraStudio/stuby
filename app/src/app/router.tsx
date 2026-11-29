@@ -2,7 +2,8 @@ import { lazy } from 'react';
 import { Link, Navigate, Route, Routes, useParams } from 'react-router';
 import { AppShell } from '../components/layout/AppShell';
 import { DashboardView } from '../features/dashboard';
-import { MaterialsView } from '../features/materials';
+import { MaterialsShelf, MaterialsView } from '../features/materials';
+import kit from '../components/ui/kit.module.css';
 import { tr } from '../services/i18n';
 
 // Dashboard and the library are in the main bundle (first screens). Everything else is split into
@@ -25,18 +26,22 @@ const MessagesView = lazy(() => import('../features/platform').then((m) => ({ de
 const NotificationsView = lazy(() => import('../features/platform').then((m) => ({ default: m.NotificationsView })));
 const AssistantView = lazy(() => import('../features/platform').then((m) => ({ default: m.AssistantView })));
 const HelpView = lazy(() => import('../features/platform').then((m) => ({ default: m.HelpView })));
+const MoreView = lazy(() => import('../features/platform').then((m) => ({ default: m.MoreView })));
 
 // Routes are added as each legacy view is ported (docs/MIGRATION_PLAN.md §7). The legacy hash
 // URLs (#/materi/3, #/kuis, #/latihan/7, #/hasil/7, #/game/peta, ...) stay valid (ADR-6).
 
 function NotFoundPage() {
   return (
-    <section role="alert" style={{ padding: '32px' }}>
+    <section role="alert" className={kit.hollow}>
+      <p className={kit.splitBig} aria-hidden="true">
+        404
+      </p>
       <h1>{tr('Halaman tidak ditemukan')}</h1>
       <p>{tr('Alamat yang kamu buka tidak ada atau sudah dipindahkan.')}</p>
-      <p>
-        <Link to="/">{tr('Kembali ke beranda')}</Link>
-      </p>
+      <Link to="/" className={`${kit.btn} ${kit.primary}`}>
+        {tr('Kembali ke beranda')}
+      </Link>
     </section>
   );
 }
@@ -54,7 +59,8 @@ export function AppRoutes() {
         <Route index element={<DashboardView />} />
 
         {/* Belajar */}
-        <Route path="materi" element={<MaterialsView />} />
+        <Route path="materi" element={<MaterialsShelf />} />
+        <Route path="materi/semua" element={<MaterialsView />} />
         <Route path="materi/:id" element={<WorkspaceShell />} />
         <Route path="chat/:id" element={<LegacyChatRedirect />} />
         <Route path="kuis" element={<QuizzesView />} />
@@ -81,6 +87,7 @@ export function AppRoutes() {
         <Route path="asisten" element={<AssistantView />} />
         <Route path="bantuan" element={<HelpView />} />
         <Route path="pengaturan" element={<SettingsView />} />
+        <Route path="lainnya" element={<MoreView />} />
 
         <Route path="*" element={<NotFoundPage />} />
       </Route>

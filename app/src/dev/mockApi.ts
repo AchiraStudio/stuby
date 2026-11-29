@@ -8,8 +8,6 @@
  * fixtures are not listed here show their normal empty or error state.
  */
 import {
-  defaultCardsDueFixture,
-  defaultCardsStatsFixture,
   defaultDashboardFixture,
   defaultDocumentDetailFixture,
   defaultDocumentsFixture,
@@ -17,12 +15,86 @@ import {
   defaultHealthFixture,
   defaultLlmCheckFixture,
   defaultPingFixture,
-  defaultPlayHubFixture,
   defaultPlayMapFixture,
-  defaultProgressFixture,
   defaultQuizzesFixture,
   defaultSubjectsFixture,
 } from '../test/e2e/harness/fixtures';
+
+/** The games hub in the server's real shape (`features/games/types.ts`). */
+function mockHub() {
+  const mode = (key: string, title: string, desc: string, hints = true) => ({ key, title, desc, kind: key, hints, turns: { default: 6, min: 3, max: 10 } });
+  return {
+    profile: { level: 3, xp: 320, level_start: 200, next: 500 },
+    streak: { current: 7, longest: 9 },
+    quests: [
+      { key: 'quiz', title: 'Selesaikan 1 kuis', xp: 25, done: true },
+      { key: 'play', title: 'Mainkan 1 giliran', xp: 30, done: false },
+      { key: 'cards', title: 'Ulangi 5 kartu', xp: 20, done: false },
+    ],
+    modes: [
+      mode('ajari', 'Ajari Aku', 'Jelaskan ke murid yang penasaran'),
+      mode('detektif', 'Detektif', 'Temukan argumen yang keliru'),
+      mode('petualangan', 'Petualangan', 'Jawabanmu memilih jalan'),
+      mode('kasus', 'Kasus Nyata', 'Selesaikan masalah dari dunia kerja'),
+      mode('kilat', 'Kilat', 'Kejar waktu'),
+      mode('boss', 'Ujian Boss', 'Hadapi penguji', false),
+    ],
+    documents: [{ id: 101, title: 'Pengantar Jaringan Komputer', subject_id: 1, subject: 'Ilmu Komputer', concepts: 6 }],
+    subjects: [{ id: 1, name: 'Ilmu Komputer' }],
+    levels: { baru: 2, dikenal: 1, paham: 2, kuasai: 1 },
+    weak: [],
+    cards: { total: 40, due: 5, new: 6, learning: 12, mature: 17 },
+    active: null,
+    achievements: [],
+  };
+}
+
+function mockConcepts() {
+  const names = ['Lapisan fisik', 'Data link', 'Model OSI', 'Transport', 'Subnetting', 'Routing'];
+  return {
+    concepts: names.map((term, i) => ({ id: i + 1, document_id: 101, term, definition: '', doc_title: 'Pengantar Jaringan Komputer', score: i < 2 ? 85 : 20, evidence_n: i < 2 ? 3 : 0, kinds: [] })),
+    count: names.length,
+  };
+}
+
+function mockProgress() {
+  const now = Math.floor(Date.now() / 1000);
+  return {
+    overall: { attempts: 14, answers: 96, accuracy: 86, study_seconds: 25200, documents: 3, quizzes: 4, questions: 40 },
+    streak: { current: 7, longest: 9, freezes: 1, at_risk: false, today: { day: new Date().toISOString().slice(0, 10), seconds: 900, quizzes: 1, goal_seconds: 1800, done: false } },
+    weekly: { start: new Date().toISOString().slice(0, 10), seconds: 17280, quizzes: 5, goal_min: 210 },
+    trend: [75, 80, 78, 85, 90].map((score, i) => ({ id: i + 1, ts: now - (5 - i) * 86_400, score, total: 100, mode: 'practice', title: 'Kuis jaringan' })),
+    topics: [{ topic: 'Subnetting IPv4', n: 8, ok: 3, acc: 38, level: 'weak' }, { topic: 'Model OSI', n: 14, ok: 12, acc: 86, level: 'strong' }],
+    documents: [{ id: 101, title: 'Pengantar Jaringan Komputer', n: 24, acc: 80 }, { id: 102, title: 'Termodinamika', n: 18, acc: 55 }, { id: 103, title: 'Aljabar Linear', n: 10, acc: 20 }],
+    study_days: Array.from({ length: 14 }, (_, i) => ({ day: new Date(Date.now() - (13 - i) * 86_400_000).toISOString().slice(0, 10), seconds: (i % 4) * 700, quizzes: i % 3 })),
+    weak_count: 5,
+    settings: {},
+  };
+}
+
+function mockCards() {
+  return {
+    cards: [{ id: 1, front: 'Sebutkan tujuh lapisan model OSI.', back: 'Physical, Data link, Network, Transport, Session, Presentation, Application.', reps: 0, interval: 0, doc_title: 'Pengantar Jaringan Komputer' }],
+    counts: { total: 35, due: 5, new: 6, learning: 12, mature: 17 },
+    documents: [{ id: 101, title: 'Pengantar Jaringan Komputer', n: 35, due: 5 }],
+    session_limit: 20,
+  };
+}
+
+function mockOpportunities() {
+  const day = 86_400;
+  const now = Math.floor(Date.now() / 1000);
+  return [
+    ['Lomba Debat Bahasa Inggris Antar Universitas', 'competition', 'BEM Universitas', 7],
+    ['Hackathon AI dan Web3', 'competition', 'Tech Innovators', 14],
+    ['Beasiswa Djarum Plus', 'scholarship', 'Djarum Foundation', 20],
+    ['Gemastik Pemrograman', 'competition', 'Puspresnas', 30],
+    ['Beasiswa Unggulan', 'scholarship', 'Kemendikbud', 45],
+  ].map(([title, category, organizer, days], i) => ({
+    id: i + 1, title, description: '', category, organizer, deadline: now + (days as number) * day, reward: null,
+    target_majors: [], eligibility: null, website_url: null, guideline_url: null, guideline_text: null, is_published: 1, created_at: now, updated_at: now,
+  }));
+}
 
 const RPC: Record<string, unknown> = {
   dashboard: defaultDashboardFixture,
@@ -31,10 +103,11 @@ const RPC: Record<string, unknown> = {
   list_documents: defaultDocumentsFixture,
   get_document: defaultDocumentDetailFixture,
   list_quizzes: defaultQuizzesFixture,
-  progress: defaultProgressFixture,
-  cards_stats: defaultCardsStatsFixture,
-  cards_due: defaultCardsDueFixture,
-  play_hub: defaultPlayHubFixture,
+  progress: mockProgress(),
+  cards_stats: { counts: mockCards().counts, documents: mockCards().documents },
+  cards_due: mockCards(),
+  play_hub: mockHub(),
+  concepts_list: mockConcepts(),
   play_map: defaultPlayMapFixture,
   llm_check: defaultLlmCheckFixture,
   ping: defaultPingFixture,
@@ -131,6 +204,9 @@ export function installMockApi(): void {
       }
       return json({ profile: mockProfile });
     }
+
+    if (pathname === '/api/v1/opportunities') return json({ opportunities: mockOpportunities() });
+    if (pathname === '/api/v1/tracked-opportunities') return json({ tracked: [] });
 
     const rpc = /^\/api\/rpc\/([\w-]+)/.exec(pathname);
     if (rpc) {

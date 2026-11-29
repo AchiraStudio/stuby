@@ -1,12 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { Button, ErrorState, Icon, Skeleton, StatusBadge, SurfaceCard, useToast } from '../../components/ui';
+import { Button, ErrorState, Icon, Skeleton, StatusBadge, useToast } from '../../components/ui';
 import { errorMessage, useRpcQuery } from '../../hooks/useRpcQuery';
 import { pollJob } from '../../services/api/jobs';
 import { dropCache, rpcCall } from '../../services/api/rpc';
 import type { AttemptQuestion, AttemptResponse } from './types';
 import { formatDuration } from './useActiveClock';
 import { scoreTone } from './QuizzesView';
+import kit from '../../components/ui/kit.module.css';
+import { SplitHero } from '../../components/ui/SplitHero';
 import styles from './Quizzes.module.css';
 import { tr } from '../../services/i18n';
 
@@ -160,45 +162,51 @@ export function QuizResult() {
         <Icon name="arrow-left" size={16} />
         {tr('Semua kuis')}
       </Link>
-      <p className={styles.resultTitle}>{attempt.title}</p>
-
-      <SurfaceCard className={styles.resultCard}>
-        <ScoreRing pct={pct} />
-        <div className={styles.resultBody}>
-          <h1 className={styles.resultScore}>
-            {tr('{a} dari {b} benar', { a: score, b: total })}
-          </h1>
-          <p className={styles.resultLead}>{pending ? tr('Jawaban isianmu sedang dinilai AI. Skor ini sementara.') : message}</p>
-          <div className={styles.tagRow}>
-            <StatusBadge status="success" label={tr('{a} benar', { a: score })} />
-            <StatusBadge status="error" label={tr('{a} salah', { a: total - score })} />
-            <span className={styles.modeTag}>
-              <Icon name="clock" size={13} /> {formatDuration(attempt.duration)}
-            </span>
-            <span className={styles.modeTag}>{modeLabel}</span>
-          </div>
-          {pending && (
-            <p className={styles.pendingNote} role="status">
-              <Icon name="refresh" size={14} className="spin" />{' '}{tr('Menilai jawaban isian…')}
-            </p>
-          )}
-          <div className={styles.resultActions}>
-            {attempt.quiz_id != null && (
-              <Button icon="refresh" loading={starting} onClick={retry}>
-                {tr('Kerjakan lagi')}
-              </Button>
+      <SplitHero
+        main={
+          <>
+            <p className={kit.inkAccent}>{attempt.title}</p>
+            <h1 className={kit.splitBig}>{tr('{a} dari {b} benar', { a: score, b: total })}</h1>
+            <p className={kit.inkMuted}>{pending ? tr('Jawaban isianmu sedang dinilai AI. Skor ini sementara.') : message}</p>
+            {pending && (
+              <p className={kit.inkMuted} role="status">
+                <Icon name="refresh" size={14} className="spin" />{' '}{tr('Menilai jawaban isian…')}
+              </p>
             )}
-            {wrong > 0 && (
-              <Button variant="outline" onClick={reviewWeak} disabled={starting}>
-                {tr('Ulangi soal lemah')}
-              </Button>
-            )}
-            <Button variant="ghost" onClick={() => navigate('/progres')}>
-              {tr('Lihat progres')}
-            </Button>
-          </div>
-        </div>
-      </SurfaceCard>
+            <div className={kit.splitActions}>
+              {attempt.quiz_id != null && (
+                <Button icon="refresh" loading={starting} onClick={retry}>
+                  {tr('Kerjakan lagi')}
+                </Button>
+              )}
+              {wrong > 0 && (
+                <button type="button" className={`${kit.btn} ${kit.onInk}`} onClick={reviewWeak} disabled={starting}>
+                  {tr('Ulangi soal lemah')}
+                </button>
+              )}
+              <button type="button" className={`${kit.btn} ${kit.onInk}`} onClick={() => navigate('/progres')}>
+                {tr('Lihat progres')}
+              </button>
+            </div>
+          </>
+        }
+        side={
+          <>
+            <h2 className={kit.cardTitle}>{tr('Percobaan ini')}</h2>
+            <div className={styles.resultBody}>
+              <ScoreRing pct={pct} />
+              <div className={styles.tagRow}>
+                <StatusBadge status="success" label={tr('{a} benar', { a: score })} />
+                <StatusBadge status="error" label={tr('{a} salah', { a: total - score })} />
+                <span className={styles.modeTag}>
+                  <Icon name="clock" size={13} /> {formatDuration(attempt.duration)}
+                </span>
+                <span className={styles.modeTag}>{modeLabel}</span>
+              </div>
+            </div>
+          </>
+        }
+      />
 
       {topics.length > 1 && (
         <section aria-labelledby="by-topic">

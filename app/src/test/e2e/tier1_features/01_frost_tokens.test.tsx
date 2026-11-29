@@ -63,7 +63,7 @@ describe('Feature 1: Frost Token System', () => {
     const styles = [
       'components/ui/ui.module.css',
       'components/layout/TopBar.module.css',
-      'features/banners/Banner.module.css',
+      'features/dashboard/Dashboard.module.css',
       'features/materials/Materials.module.css',
       'features/workspace/Workspace.module.css',
     ];

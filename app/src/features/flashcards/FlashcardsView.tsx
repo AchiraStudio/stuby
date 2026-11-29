@@ -5,7 +5,6 @@ import {
   EmptyState,
   ErrorState,
   Icon,
-  MetricTile,
   PageHeader,
   ProgressBar,
   Select,
@@ -17,6 +16,9 @@ import { errorMessage, useRpcQuery } from '../../hooks/useRpcQuery';
 import { copyText, downloadTextFile } from '../../services/files';
 import { dropCache, rpcCall } from '../../services/api/rpc';
 import { GRADES, type CardCounts, type CardsDueResponse, type DueCard, type HubDocument } from './types';
+import { SectionTabs } from '../../components/layout/SectionTabs';
+import kit from '../../components/ui/kit.module.css';
+import { SplitHero } from '../../components/ui/SplitHero';
 import styles from './Flashcards.module.css';
 import { tr } from '../../services/i18n';
 
@@ -47,6 +49,7 @@ export function FlashcardsView() {
         title={tr('Kartu Belajar')}
         description={tr('Ulangan berjarak (SM-2): kartu yang kamu kuasai muncul makin jarang, yang sulit muncul lebih sering. Konsep yang lemah di game otomatis masuk ke sini.')}
       />
+      <SectionTabs />
 
       {due.loading && !due.data && (
         <div aria-busy="true" aria-label={tr('Memuat kartu')} className={styles.statGrid}>
@@ -69,28 +72,37 @@ export function FlashcardsView() {
             </div>
           )}
 
-          <Counts counts={due.data.counts} />
-
           {due.data.cards.length > 0 ? (
-            <SurfaceCard className={styles.startCard}>
-              <div>
-                <h2 className={styles.startTitle}>{tr('{n} kartu menunggu diulang hari ini', { n: due.data.counts.due })}</h2>
-                <p className={styles.startSub}>{tr('Sesi ini memuat hingga {n} kartu. Satu kartu pada satu waktu.', { n: due.data.cards.length })}</p>
-              </div>
-              <Button size="lg" icon="play" onClick={() => { setLastReview(null); setReviewing(due.data!.cards); }}>
-                {tr('Mulai review')}
-              </Button>
-            </SurfaceCard>
-          ) : (
-            <EmptyState
-              icon="cards"
-              title={due.data.counts.total ? tr('Tidak ada kartu jatuh tempo') : tr('Belum ada kartu')}
-              description={
-                due.data.counts.total
-                  ? tr('Semua kartu sudah diulang. Kembali lagi besok.')
-                  : tr('Bangun kartu dari istilah materi di bawah, atau mainkan game: konsep yang lemah otomatis dibuatkan kartu.')
+            <SplitHero
+              main={
+                <>
+                  <p className={kit.inkAccent}>{tr('Hari ini')}</p>
+                  <h2 className={kit.splitBig}>{tr('{n} kartu menunggu diulang hari ini', { n: due.data.counts.due })}</h2>
+                  <p className={kit.inkMuted}>{tr('Sesi ini memuat hingga {n} kartu. Satu kartu pada satu waktu.', { n: due.data.cards.length })}</p>
+                  <div className={kit.splitActions}>
+                    <Button size="lg" icon="play" onClick={() => { setLastReview(null); setReviewing(due.data!.cards); }}>
+                      {tr('Mulai review')}
+                    </Button>
+                  </div>
+                </>
               }
+              side={<Counts counts={due.data.counts} />}
             />
+          ) : (
+            <>
+              <section className={kit.card}>
+                <Counts counts={due.data.counts} />
+              </section>
+              <EmptyState
+                icon="cards"
+                title={due.data.counts.total ? tr('Tidak ada kartu jatuh tempo') : tr('Belum ada kartu')}
+                description={
+                  due.data.counts.total
+                    ? tr('Semua kartu sudah diulang. Kembali lagi besok.')
+                    : tr('Bangun kartu dari istilah materi di bawah, atau mainkan game: konsep yang lemah otomatis dibuatkan kartu.')
+                }
+              />
+            </>
           )}
 
           <ManageCards documents={hub.data?.documents ?? []} onChanged={() => { dropCache(); due.reload(); }} />
@@ -102,12 +114,25 @@ export function FlashcardsView() {
 
 function Counts({ counts }: { counts: CardCounts }) {
   return (
-    <div className={styles.statGrid}>
-      <MetricTile label={tr('Jatuh tempo')} value={counts.due} icon="clock" tone={counts.due > 0 ? 'accent' : 'default'} />
-      <MetricTile label={tr('Baru')} value={counts.new} icon="sparkles" />
-      <MetricTile label={tr('Dipelajari')} value={counts.learning} icon="refresh" />
-      <MetricTile label={tr('Matang')} value={counts.mature} icon="check-circle" tone="success" hint={tr('Total {a} kartu', { a: counts.total })} />
-    </div>
+    <>
+      <h2 className={kit.cardTitle}>{tr('Dekmu')}</h2>
+      <dl className={kit.figures}>
+        {(
+          [
+            [tr('Jatuh tempo'), counts.due],
+            [tr('Baru'), counts.new],
+            [tr('Dipelajari'), counts.learning],
+            [tr('Matang'), counts.mature],
+          ] as const
+        ).map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className={kit.muted}>{tr('Total {a} kartu', { a: counts.total })}</p>
+    </>
   );
 }
 
@@ -195,6 +220,13 @@ function ReviewSession({ cards, onExit }: { cards: DueCard[]; onExit: (summary: 
   const shownAt = useRef(Date.now());
   const total = cards.length;
   const current = queue[0];
+
+  useEffect(() => {
+    document.body.dataset.focus = '';
+    return () => {
+      delete document.body.dataset.focus;
+    };
+  }, []);
 
   useEffect(() => {
     shownAt.current = Date.now();

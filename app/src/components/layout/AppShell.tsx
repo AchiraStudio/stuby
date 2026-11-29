@@ -51,13 +51,13 @@ export function AppShell() {
             }
           >
             <RouteErrorBoundary resetKey={location.pathname}>
-              <Outlet />
+              <Outlet context={{ openSearch: () => setCommandOpen(true) }} />
             </RouteErrorBoundary>
           </Suspense>
         </PageContainer>
       </main>
 
-      <Dock onSearch={() => setCommandOpen(true)} />
+      <Dock />
       <CommandMenu open={commandOpen} onClose={() => setCommandOpen(false)} />
       <GlobalContextMenu onSearch={() => setCommandOpen(true)} />
     </div>

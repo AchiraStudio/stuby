@@ -8,12 +8,11 @@ export interface PageHeaderProps {
   actions?: React.ReactNode;
 }
 
-/** Page title block shared by every feature screen: one h1, optional eyebrow, description, actions. */
-export function PageHeader({ title, description, eyebrow, actions }: PageHeaderProps) {
+/** Page title block shared by every feature screen: one h1, description, actions. `eyebrow` is not drawn. */
+export function PageHeader({ title, description, actions }: PageHeaderProps) {
   return (
     <header className={styles.pageHeader}>
       <div className={styles.pageHeaderText}>
-        {eyebrow && <div className={styles.pageEyebrow}>{eyebrow}</div>}
         <h1 className={styles.pageTitle}>{title}</h1>
         {description && <p className={styles.pageDescription}>{description}</p>}
       </div>

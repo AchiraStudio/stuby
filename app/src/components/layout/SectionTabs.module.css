@@ -1,0 +1,21 @@
+.tabs {
+  display: flex;
+  gap: 24px;
+  margin: 0 0 20px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.tab {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  min-height: 44px;
+  border-bottom: 3px solid transparent;
+  color: var(--text-muted);
+  font-size: var(--text-base);
+  font-weight: 650;
+  text-decoration: none;
+}
+.tab:hover { color: var(--text-primary); }
+.on { color: var(--text-primary); border-bottom-color: var(--fill); font-weight: 800; }
+.tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; box-shadow: none; }

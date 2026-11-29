@@ -7,9 +7,6 @@ import {
   ErrorState,
   Icon,
   Input,
-  MetricTile,
-  PageHeader,
-  ProgressBar,
   Select,
   Skeleton,
   StatusBadge,
@@ -19,7 +16,8 @@ import {
 } from '../../components/ui';
 import { errorMessage, isUnavailableMessage, useRpcQuery } from '../../hooks/useRpcQuery';
 import { dropCache, rpcCall } from '../../services/api/rpc';
-import { parseScope, type GameHub, type GameMode } from './types';
+import kit from '../../components/ui/kit.module.css';
+import { parseScope, type ConceptRow, type GameHub, type GameMode } from './types';
 import styles from './Games.module.css';
 import { tr } from '../../services/i18n';
 
@@ -41,7 +39,6 @@ const MODE_TIPS: Record<string, string> = {
   boss: 'Ujian lintas topik tanpa petunjuk dan tanpa umpan balik sampai selesai, ditutup rapor.',
 };
 
-const LEVEL_LABEL = { baru: 'Baru', dikenal: 'Dikenal', paham: 'Paham', kuasai: 'Kuasai' } as const;
 const SCOPE_KEY = 'stuby-play-scope';
 
 function newClientKey(): string {
@@ -85,7 +82,7 @@ export function GamesHub() {
   if (loading && !data) {
     return (
       <div className={styles.page} aria-busy="true" aria-label={tr('Memuat game')}>
-        <Skeleton height="140px" borderRadius="20px" />
+        <Skeleton height="300px" borderRadius="24px" />
         <div className={styles.modes}>
           {[0, 1, 2, 3, 4, 5].map((i) => (
             <Skeleton key={i} height="170px" borderRadius="20px" />
@@ -98,61 +95,87 @@ export function GamesHub() {
 
   const noDocs = data.documents.length === 0;
   const { profile } = data;
-  const xpPct = profile.next > profile.level_start ? ((profile.xp - profile.level_start) / (profile.next - profile.level_start)) * 100 : null;
+  const xpPct = profile.next > profile.level_start ? ((profile.xp - profile.level_start) / (profile.next - profile.level_start)) * 100 : 0;
+  const firstMode = data.modes[0] ?? null;
 
   return (
     <div className={styles.page}>
-      <PageHeader
-        eyebrow={tr('Game & Tantangan')}
-        title={tr('Game Belajar')}
-        description={tr('Latihan interaktif dari materimu sendiri. AI menulis tantangan; server bertindak sebagai wasit, jadi kunci jawaban dan skor tidak bisa diintip.')}
-        actions={
-          <>
-            <Link to="/kartu" className={styles.chipLink}>
-              <Icon name="cards" size={15} /> {data.cards.due}{' '}{tr('kartu')}
-            </Link>
-            <Link to="/game/peta" className={styles.chipLink}>
-              <Icon name="compass" size={15} />{' '}{tr('Peta konsep')}
-            </Link>
-          </>
-        }
-      />
-
-      <SurfaceCard className={styles.hero}>
-        <div className={styles.heroLevel}>
-          <span className={styles.levelNum}>{profile.level}</span>
-          <div>
-            <div className={styles.levelLabel}>Level</div>
-            <div className={styles.levelXp}>
-              {profile.xp} XP
-            </div>
-          </div>
+      <header className={kit.head}>
+        <div>
+          <h1 className={kit.headTitle}>{tr('Game')}</h1>
+          <p className={kit.headSub}>{tr('Selesaikan jalurnya, satu konsep demi satu konsep.')}</p>
         </div>
-        <div className={styles.heroBar}>
-          <ProgressBar value={xpPct} label={tr('Kemajuan menuju level berikutnya')} />
-          <span className={styles.heroNext}>{Math.max(0, profile.next - profile.xp)}{' '}{tr('XP lagi ke level')}{' '}{profile.level + 1}</span>
+        <div className={kit.headActions}>
+          <Link to="/kartu" className={kit.btn}>
+            <Icon name="cards" size={18} /> {data.cards.due}{' '}{tr('kartu')}
+          </Link>
+          <Link to="/game/peta" className={kit.btn}>
+            <Icon name="network" size={18} />{' '}{tr('Peta konsep')}
+          </Link>
         </div>
-        <div className={styles.heroStats}>
-          <MetricTile label={tr('Streak')} icon="flame" value={data.streak.current} unit={tr('hari')} />
-          <MetricTile label={tr('Kartu jatuh tempo')} icon="cards" value={data.cards.due} />
-        </div>
-      </SurfaceCard>
+      </header>
 
       {data.active && <ActiveRunCard run={data.active} onChanged={() => { dropCache(); reload(); }} />}
 
-      {noDocs ? (
-        <EmptyState
-          icon="game"
-          title={tr('Belum ada materi siap')}
-          description={tr('Game dibuat dari materimu. Unggah materi dan tunggu catatannya selesai diproses.')}
-          actionLabel={tr('Unggah materi')}
-          onAction={() => (window.location.hash = '#/materi')}
-        />
-      ) : (
+      <div className={styles.board}>
+        {noDocs ? (
+          <EmptyState
+            icon="game"
+            title={tr('Belum ada materi siap')}
+            description={tr('Game dibuat dari materimu. Unggah materi dan tunggu catatannya selesai diproses.')}
+            actionLabel={tr('Unggah materi')}
+            onAction={() => (window.location.hash = '#/materi')}
+          />
+        ) : (
+          <QuestPath scope={effectiveScope} />
+        )}
+
+        <section className={`${kit.ink} ${styles.level}`} aria-label={tr('Kemajuanmu')}>
+          <div className={styles.levelHead}>
+            <span className={styles.ring} style={{ '--pct': `${Math.max(0, Math.min(100, xpPct))}%` } as React.CSSProperties}>
+              <span>
+                <strong>{profile.level}</strong>
+                <small>level</small>
+              </span>
+            </span>
+            <div>
+              <div className={styles.xp}>{`${profile.xp} XP`}</div>
+              <div className={kit.inkMuted}>
+                {Math.max(0, profile.next - profile.xp)}{' '}{tr('XP lagi ke level')}{' '}{profile.level + 1}
+              </div>
+              <div className={kit.inkAccent}>{tr('{n} hari beruntun', { n: data.streak.current })}</div>
+            </div>
+          </div>
+
+          <h2 className={styles.todayTitle}>{tr('Misi harian')}</h2>
+          {data.quests.length === 0 ? (
+            <p className={kit.inkMuted}>{tr('Belum ada misi hari ini.')}</p>
+          ) : (
+            <ul className={styles.quests}>
+              {data.quests.map((q) => (
+                <li key={q.key}>
+                  <Icon name={q.done ? 'check-circle' : 'target'} size={20} />
+                  <span>{q.title}</span>
+                  <span className={kit.inkAccent}>{q.done ? tr('Selesai') : `+${q.xp} XP`}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {!noDocs && firstMode && !data.active && (
+            <button type="button" className={`${kit.btn} ${kit.onInk} ${kit.primary} ${kit.block}`} onClick={() => setPicked(firstMode)}>
+              <Icon name="play" size={18} />
+              {tr('Main sekarang')}
+            </button>
+          )}
+        </section>
+      </div>
+
+      {!noDocs && (
         <>
           <section aria-labelledby="scope-h" className={styles.scopeRow}>
-            <h2 id="scope-h" className={styles.sectionTitle}>
-              {tr('Pilih mode')}
+            <h2 id="scope-h" className={kit.cardTitle}>
+              {tr('Atau pilih mode')}
             </h2>
             <div className={styles.scopeSelect}>
               <Select label={tr('Cakupan materi')} value={effectiveScope} onChange={(e) => onScope(e.target.value)} options={scopeOptions} />
@@ -162,18 +185,11 @@ export function GamesHub() {
           <div className={styles.modes}>
             {data.modes.map((m) => (
               <button key={m.key} type="button" className={styles.modeCard} onClick={() => setPicked(m)} data-mode={m.key}>
-                <span className={styles.modeIcon}>
-                  <Icon name={MODE_ICON[m.key] ?? 'game'} size={22} />
-                </span>
+                <Icon name={MODE_ICON[m.key] ?? 'game'} size={36} />
                 <span className={styles.modeTitle}>{m.title}</span>
                 <span className={styles.modeDesc}>{m.desc}</span>
-                <span className={styles.modeFoot}>
-                  <span className={styles.modeMeta}>
-                    {m.hints ? tr('{n} giliran · ada petunjuk', { n: m.turns.default }) : tr('{n} giliran · tanpa petunjuk', { n: m.turns.default })}
-                  </span>
-                  <span className={styles.modeGo}>
-                    {tr('Mulai')}{' '}<Icon name="arrow-right" size={14} />
-                  </span>
+                <span className={styles.modeMeta}>
+                  {m.hints ? tr('{n} giliran · ada petunjuk', { n: m.turns.default }) : tr('{n} giliran · tanpa petunjuk', { n: m.turns.default })}
                 </span>
               </button>
             ))}
@@ -181,65 +197,80 @@ export function GamesHub() {
         </>
       )}
 
-      <div className={styles.twoCol}>
-        <SurfaceCard className={styles.panel}>
-          <h2 className={styles.panelTitle}>{tr('Misi harian')}</h2>
-          {data.quests.length === 0 ? (
-            <p className={styles.muted}>{tr('Belum ada misi hari ini.')}</p>
-          ) : (
-            <ul className={styles.quests}>
-              {data.quests.map((q) => (
-                <li key={q.key} className={q.done ? styles.questDone : ''}>
-                  <Icon name={q.done ? 'check-circle' : 'target'} size={18} />
-                  <span>{q.title}</span>
-                  <span className={styles.xpTag}>{q.done ? tr('Selesai') : `+${q.xp} XP`}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </SurfaceCard>
-
-        <SurfaceCard className={styles.panel}>
-          <h2 className={styles.panelTitle}>{tr('Penguasaan konsep')}</h2>
-          <dl className={styles.levelRow}>
-            {(Object.keys(LEVEL_LABEL) as (keyof typeof LEVEL_LABEL)[]).map((k) => (
-              <div key={k}>
-                <dt>{tr(LEVEL_LABEL[k])}</dt>
-                <dd>{data.levels[k]}</dd>
-              </div>
-            ))}
-          </dl>
-          {data.weak.length > 0 ? (
-            <>
-              <h3 className={styles.subTitle}>{tr('Perlu diulang')}</h3>
-              <ul className={styles.weakList}>
-                {data.weak.map((w) => (
-                  <li key={w.id}>
-                    <span>{w.term}</span>
-                    <span className={styles.muted}>{w.doc_title} · {Math.round(w.score)}</span>
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : (
-            <p className={styles.muted}>{tr('Belum ada konsep yang lemah. Mainkan game untuk mengisi penguasaan.')}</p>
-          )}
-        </SurfaceCard>
-      </div>
-
-      <SurfaceCard className={styles.soon}>
-        <div className={styles.soonHead}>
-          <Icon name="trophy" size={20} />
-          <h2 className={styles.panelTitle}>{tr('Tantangan harian, turnamen, dan papan peringkat')}</h2>
-          <StatusBadge status="neutral" label={tr('Belum tersedia')} />
-        </div>
-        <p className={styles.muted}>
-          {tr('Tantangan harian, kompetisi asinkron antarteman, dan papan peringkat membutuhkan layanan sosial serta penilaian yang dijalankan server. Fitur ini belum ada di server saat ini, jadi tidak ditampilkan sebagai fitur aktif.')}
-        </p>
-      </SurfaceCard>
+      <p className={kit.muted}>
+        {tr('Tantangan harian, turnamen, dan papan peringkat membutuhkan layanan sosial serta penilaian di server, jadi belum tersedia.')}
+      </p>
 
       <StartDialog mode={picked} scope={effectiveScope} onClose={() => setPicked(null)} />
     </div>
+  );
+}
+
+/** Zig-zag positions of the path's stops, as fractions of the panel. */
+const STOPS = [
+  [0.1, 0.8],
+  [0.26, 0.52],
+  [0.43, 0.72],
+  [0.59, 0.38],
+  [0.75, 0.64],
+  [0.9, 0.26],
+] as const;
+/** A concept counts as cleared from this server score. */
+const CLEARED = 70;
+
+/**
+ * The first concepts of one material, in order, with their real mastery. Nothing is locked: the green
+ * stops are the ones already scored well, the dark one is the next to work on.
+ */
+function QuestPath({ scope }: { scope: string }) {
+  const sel = useMemo(() => parseScope(scope as Parameters<typeof parseScope>[0]), [scope]);
+  const payload = useMemo(
+    () => (sel.scope_kind === 'document' ? { document_id: sel.scope_id } : sel.scope_kind === 'subject' ? { subject_id: sel.scope_id } : {}),
+    [sel],
+  );
+  const { data } = useRpcQuery<{ concepts: ConceptRow[] }>('concepts_list', payload);
+
+  const all = Array.isArray(data?.concepts) ? data.concepts : [];
+  const first = all[0]?.doc_title;
+  const stops = all.filter((c) => c.doc_title === first).slice(0, STOPS.length);
+  const cleared = (c: ConceptRow) => c.evidence_n > 0 && c.score >= CLEARED;
+  const next = stops.findIndex((c) => !cleared(c));
+
+  return (
+    <section className={styles.path} aria-labelledby="path-h">
+      <h2 id="path-h" className={styles.pathTitle}>
+        {first ?? tr('Jalur konsep')}
+      </h2>
+      <p className={kit.muted}>
+        {stops.length > 0
+          ? tr('{n} dari {total} dikuasai', { n: stops.filter(cleared).length, total: stops.length })
+          : tr('Konsep akan muncul setelah materimu selesai diproses.')}
+      </p>
+      {stops.length > 0 && (
+        <div className={styles.map}>
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+            <polyline points={STOPS.slice(0, stops.length).map(([x, y]) => `${x * 100},${y * 100}`).join(' ')} />
+          </svg>
+          <ol>
+            {stops.map((c, i) => {
+              const [x, y] = STOPS[i] as readonly [number, number];
+              const state = cleared(c) ? 'done' : i === next ? 'next' : 'later';
+              return (
+                <li key={c.id} className={styles.stop} data-state={state} style={{ left: `${x * 100}%`, top: `${y * 100}%` }}>
+                  <span className={styles.node} aria-hidden="true">
+                    {state === 'done' ? <Icon name="check" size={22} /> : state === 'next' ? <Icon name="play" size={22} /> : i + 1}
+                  </span>
+                  <span className={styles.stopName}>{c.term}</span>
+                  <span className="sr-only">
+                    {state === 'done' ? tr('sudah dikuasai') : state === 'next' ? tr('berikutnya') : tr('belum')}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      )}
+    </section>
   );
 }
 

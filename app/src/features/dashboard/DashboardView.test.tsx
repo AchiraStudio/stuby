@@ -72,31 +72,35 @@ describe('DashboardView Component', () => {
       expect(screen.getByText('Belum ada materi belajar')).toBeTruthy();
     });
 
-    const uploadBtn = screen.getByRole('button', { name: 'Unggah Materi Pertama' });
+    const uploadBtn = screen.getByRole('link', { name: 'Unggah Materi Pertama' });
     expect(uploadBtn).toBeTruthy();
   });
 
-  it('renders complete Bento grid with real dashboard data', async () => {
+  it('shows the streak, recent materials, today’s tasks and the weakest topic from real data', async () => {
     mockRpc.setResponse('dashboard', defaultDashboardFixture);
-
     renderWithProviders(<DashboardView />);
 
     await waitFor(() => {
       expect(screen.getByRole('heading', { level: 1, name: GREETING })).toBeTruthy();
-      // Streak count
-      expect(screen.getByText('7 hari')).toBeTruthy();
-      // Metric tiles
-      expect(screen.getByText('85%')).toBeTruthy(); // Math.round(84.5)
-      expect(screen.getByText('8')).toBeTruthy();   // 8 quizzes completed
-      expect(screen.getByText('3')).toBeTruthy();   // 3 docs in fixture
-      // Recent materials
-      expect(screen.getByText('Pengantar Jaringan Komputer & OSI Layer')).toBeTruthy();
-      // Weak topics
-      expect(screen.getByText('Transport Layer Protocols')).toBeTruthy();
-      // Milestones
-      expect(screen.getByText('7 Hari')).toBeTruthy();
-      expect(screen.getByText('14 Hari')).toBeTruthy();
+      expect(screen.getByRole('heading', { level: 2, name: /7s*hari beruntun/ })).toBeTruthy();
+      expect(screen.getByRole('link', { name: /Pengantar Jaringan Komputer & OSI Layer/ })).toBeTruthy();
+      expect(screen.getByText(/Transport Layer Protocols/)).toBeTruthy();
     });
+  });
+
+  it('lists cards that are due, read from the server’s counts', async () => {
+    mockRpc.setResponse('dashboard', defaultDashboardFixture);
+    mockRpc.setResponse('cards_stats', { counts: { total: 9, due: 4, new: 1, learning: 2, mature: 2 }, documents: [] });
+    renderWithProviders(<DashboardView />);
+
+    expect(await screen.findByRole('button', { name: 'Ulangi 4 kartu' })).toBeTruthy();
+  });
+
+  it('says plainly that the community is not open instead of showing sample posts', async () => {
+    mockRpc.setResponse('dashboard', defaultDashboardFixture);
+    renderWithProviders(<DashboardView />);
+
+    expect(await screen.findByText(/Komunitas belum dibuka/)).toBeTruthy();
   });
 
   it('never shows lifetime study time as "today" when the server sent no today block', async () => {
@@ -126,15 +130,6 @@ describe('DashboardView Component', () => {
     expect(tile.textContent).toContain('Target harian 30 mnt');
     // The donut states the same fact in words, not just as an arc.
     expect(screen.getByRole('img', { name: 'Belajar 25 mnt dari target 30 mnt hari ini' })).toBeTruthy();
-  });
-
-  it('renders the quiz table with links to the result page', async () => {
-    mockRpc.setResponse('dashboard', defaultDashboardFixture);
-    renderWithProviders(<DashboardView />);
-
-    const link = await screen.findByRole('link', { name: 'Kuis Diagnostik Jaringan' });
-    expect(link.getAttribute('href')).toMatch(/\/hasil\/501$/);
-    expect(screen.getByRole('columnheader', { name: 'Persen' })).toBeTruthy();
   });
 
   it('renders continue button for last recent document', async () => {

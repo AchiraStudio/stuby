@@ -2,36 +2,20 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useI18n } from '../../services/i18n';
-import { Dialog } from '../ui/Dialog';
-import { Icon, type IconName } from '../ui/Icon';
+import { Icon } from '../ui/Icon';
 import {
-  DOCK_LABELS,
-  DOCK_SECTIONS,
-  FOOTER_ENTRIES,
+  DESKTOP_BAR_END,
+  DESKTOP_BAR_START,
   MOBILE_TAB_MENUS,
-  NAV_GROUPS,
-  SECONDARY_ENTRIES,
+  PHONE_BAR,
+  TUTOR_PATH,
   entryForPath,
+  isBarItemActive,
   isRouteActive,
+  type BarItem,
   type NavEntry,
 } from './navigation';
-import { useAutoHide } from './useAutoHide';
 import styles from './Dock.module.css';
-
-interface TabItem {
-  path: string;
-  label: string;
-  icon: IconName;
-}
-
-/** Phone tabs. Everything else is one hold (or the "Lainnya" button) away. */
-const TABS: TabItem[] = [
-  { path: '/', label: 'Beranda', icon: 'home' },
-  { path: '/materi', label: 'Materi', icon: 'folder' },
-  { path: '/kuis', label: 'Kuis', icon: 'quiz' },
-  { path: '/game', label: 'Game', icon: 'game' },
-];
-const MORE_KEY = 'more';
 
 /** How long a press must last to count as a hold, and how far a finger may drift while it does. */
 const HOLD_MS = 340;
@@ -39,8 +23,9 @@ const DRIFT_PX = 10;
 const MENU_WIDTH = 272;
 const MENU_EXIT_MS = 170;
 const HINT_KEY = 'stuby-mobilenav-hint-seen';
-/** The first two sections get text labels on a wide desktop; the rest are icon-only with tooltips. */
-const LABELLED_SECTIONS = 2;
+
+/** Screens that take the whole window: a quiz in progress or a game turn. */
+const FOCUS_ROUTES = ['/latihan/', '/game/main/', '/game/run'];
 
 interface OpenMenu {
   key: string;
@@ -52,28 +37,29 @@ interface OpenMenu {
   byKey: boolean;
 }
 
+function tutorPlaceholder(pathname: string): string {
+  if (isRouteActive(pathname, TUTOR_PATH)) return 'Ketik pertanyaanmu';
+  if (isRouteActive(pathname, '/materi')) return 'Tanya soal materimu';
+  return 'Tanya tutor AI-mu apa saja';
+}
+
 /**
- * The floating dock: the app's only navigation, and the only glass in it.
+ * The bar along the bottom: the app's only navigation, and the only glass in it.
  *
- * Desktop shows every destination at once (it is complete, nothing hides behind a "more"). A phone
- * shows five tabs; HOLDING a tab lifts that tab's related pages out of it from the bottom up, and with
- * the finger still down you can slide onto an entry and let go to open it. Both hide after a stretch of
- * inactivity and return on scroll, touch, the bottom edge or the keyboard (see useAutoHide).
+ * Desktop: Home, Materials, Community, the AI tutor input, Opportunities, Games, More. A phone: five
+ * tabs with the AI tutor raised in the middle; HOLDING a tab lifts that tab's related pages out of it,
+ * and with the finger still down you can slide onto an entry and let go to open it.
  */
-export function Dock({ onSearch }: { onSearch: () => void }) {
+export function Dock() {
   const location = useLocation();
   const navigate = useNavigate();
   const { t } = useI18n();
   const compact = useMediaQuery('(max-width: 768px)');
 
-  const [moreOpen, setMoreOpen] = useState(false);
+  const [question, setQuestion] = useState('');
   const [menu, setMenu] = useState<OpenMenu | null>(null);
   const [hot, setHot] = useState<string | null>(null);
   const [hint, setHint] = useState(false);
-  const [over, setOver] = useState(false);
-  const [focused, setFocused] = useState(false);
-
-  const { hidden, reveal } = useAutoHide({ hold: over || focused || menu !== null || moreOpen });
 
   const hotRef = useRef<string | null>(null);
   const holdTimer = useRef(0);
@@ -93,7 +79,6 @@ export function Dock({ onSearch }: { onSearch: () => void }) {
 
   // Close everything whenever the route changes.
   useEffect(() => {
-    setMoreOpen(false);
     window.clearTimeout(exitTimer.current);
     setMenu(null);
   }, [location.pathname]);
@@ -172,14 +157,7 @@ export function Dock({ onSearch }: { onSearch: () => void }) {
     };
   }, [compact]);
 
-  const primaryPaths = new Set(TABS.map((i) => i.path));
-  const moreEntries = [
-    ...NAV_GROUPS.flatMap((g) => g.items).filter((e) => !primaryPaths.has(e.path)),
-    ...SECONDARY_ENTRIES,
-    ...FOOTER_ENTRIES,
-  ];
-  const moreActive = moreEntries.some((e) => isRouteActive(location.pathname, e.path));
-  const tabActive = TABS.some((i) => isRouteActive(location.pathname, i.path));
+  if (FOCUS_ROUTES.some((p) => location.pathname.startsWith(p))) return null;
 
   /** Pointer, keyboard and context-menu handlers that turn a hold on a tab into the menu. */
   const holdHandlers = (key: string, label: string) => {
@@ -262,23 +240,32 @@ export function Dock({ onSearch }: { onSearch: () => void }) {
     items[next]?.focus();
   };
 
-  const link = (entry: NavEntry, labelled: boolean) => {
-    const active = isRouteActive(location.pathname, entry.path);
+  const item = (entry: BarItem) => {
+    const active = isBarItemActive(location.pathname, entry.path, compact);
+    const raised = compact && entry.path === TUTOR_PATH;
+    const holds = compact && MOBILE_TAB_MENUS[entry.path] !== undefined;
     return (
       <Link
         key={entry.path}
         to={entry.path}
-        title={t(entry.label)}
-        aria-label={t(entry.label)}
+        ref={(n) => {
+          triggers.current[entry.path] = n;
+        }}
         aria-current={active ? 'page' : undefined}
-        className={`${styles.item} ${labelled ? styles.labelled : ''} ${active ? styles.active : ''}`}
+        className={`${styles.item} ${raised ? styles.raised : ''} ${active ? styles.active : ''}`}
+        {...(holds ? holdHandlers(entry.path, entry.label) : {})}
       >
-        <Icon name={entry.icon} size={20} />
-        <span className={labelled ? styles.label : 'sr-only'} aria-hidden={labelled ? true : undefined}>{t(DOCK_LABELS[entry.path] ?? entry.label)}</span>
-        {entry.soon && <i className={styles.soonDot} aria-hidden="true" />}
-        {entry.soon && <span className="sr-only"> ({t('segera')})</span>}
+        <Icon name={entry.icon} size={24} />
+        <span className={styles.label}>{t(entry.label)}</span>
       </Link>
     );
+  };
+
+  const ask = (e: React.FormEvent) => {
+    e.preventDefault();
+    const text = question.trim();
+    setQuestion('');
+    navigate(TUTOR_PATH, { state: text ? { question: text } : null });
   };
 
   return (
@@ -334,119 +321,32 @@ export function Dock({ onSearch }: { onSearch: () => void }) {
         </div>
       )}
 
-      <div
-        className={`${styles.wrap} ${hidden ? styles.hidden : ''}`}
-        onPointerEnter={(e) => e.pointerType === 'mouse' && setOver(true)}
-        onPointerLeave={() => setOver(false)}
-        onFocusCapture={() => {
-          setFocused(true);
-          reveal();
-        }}
-        onBlurCapture={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false);
-        }}
-      >
+      <div className={styles.wrap} data-app-bar>
         <nav aria-label={t('Navigasi Utama')} className={`${styles.dock} ${compact ? styles.compact : ''}`}>
           {compact ? (
-            <>
-              {TABS.map((item) => {
-                const active = isRouteActive(location.pathname, item.path);
-                return (
-                  <Link
-                    key={item.path}
-                    to={item.path}
-                    ref={(n) => {
-                      triggers.current[item.path] = n;
-                    }}
-                    aria-current={active ? 'page' : undefined}
-                    className={`${styles.item} ${styles.labelled} ${styles.tab} ${active ? styles.active : ''}`}
-                    {...holdHandlers(item.path, item.label)}
-                  >
-                    <Icon name={item.icon} size={22} />
-                    <span className={styles.label}>{t(item.label)}</span>
-                  </Link>
-                );
-              })}
-              <button
-                type="button"
-                ref={(n) => {
-                  triggers.current[MORE_KEY] = n;
-                }}
-                className={`${styles.item} ${styles.labelled} ${styles.tab} ${!tabActive && moreActive ? styles.active : ''}`}
-                {...holdHandlers(MORE_KEY, 'Lainnya')}
-                onClick={(e) => {
-                  if (swallowClick.current) {
-                    e.preventDefault();
-                    swallowClick.current = false;
-                    return;
-                  }
-                  setMoreOpen(true);
-                }}
-              >
-                <Icon name="menu" size={22} />
-                <span className={styles.label}>{t('Lainnya')}</span>
-              </button>
-            </>
+            PHONE_BAR.map(item)
           ) : (
             <>
-              {DOCK_SECTIONS.map((section, si) => (
-                <React.Fragment key={si}>
-                  {si > 0 && <span className={styles.sep} aria-hidden="true" />}
-                  {si === DOCK_SECTIONS.length - 1 && (
-                    <button type="button" className={styles.item} title={`${t('Cari')} (Ctrl+K)`} onClick={onSearch}>
-                      <Icon name="search" size={20} />
-                      <span className="sr-only">{t('Cari')}</span>
-                    </button>
-                  )}
-                  {section.map((path) => {
-                    const entry = entryForPath(path);
-                    return entry ? link(entry, si < LABELLED_SECTIONS) : null;
-                  })}
-                </React.Fragment>
-              ))}
+              {DESKTOP_BAR_START.map(item)}
+              <form className={styles.composer} onSubmit={ask} role="search" aria-label={t('Tanya tutor AI')}>
+                <Icon name="message" size={22} className={styles.composerIcon} />
+                <input
+                  type="text"
+                  value={question}
+                  onChange={(e) => setQuestion(e.target.value)}
+                  placeholder={t(tutorPlaceholder(location.pathname))}
+                  aria-label={t('Pertanyaan untuk tutor AI')}
+                  autoComplete="off"
+                />
+                <button type="submit" className={styles.send} aria-label={t('Kirim pertanyaan')}>
+                  <Icon name="send" size={20} />
+                </button>
+              </form>
+              {DESKTOP_BAR_END.map(item)}
             </>
           )}
         </nav>
       </div>
-
-      <button
-        type="button"
-        className={`${styles.peek} ${hidden ? styles.peekOn : ''}`}
-        aria-label={t('Tampilkan navigasi')}
-        tabIndex={hidden ? 0 : -1}
-        onClick={reveal}
-      >
-        <span aria-hidden="true" />
-      </button>
-
-      <Dialog open={moreOpen} onClose={() => setMoreOpen(false)} title={t('Menu')} size="sm">
-        <ul className={styles.moreList}>
-          <li>
-            <button
-              type="button"
-              className={styles.moreLink}
-              onClick={() => {
-                setMoreOpen(false);
-                onSearch();
-              }}
-            >
-              <Icon name="search" size={20} />
-              <span className={styles.moreText}>{t('Cari')}</span>
-            </button>
-          </li>
-          {moreEntries.map((e) => (
-            <li key={e.path}>
-              <Link to={e.path} className={styles.moreLink} aria-current={isRouteActive(location.pathname, e.path) ? 'page' : undefined}>
-                <Icon name={e.icon} size={20} />
-                <span className={styles.moreText}>
-                  {t(e.label)}
-                  {e.soon && <span className={styles.soonTag}>{t('Segera')}</span>}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </Dialog>
     </>
   );
 }

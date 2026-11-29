@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router';
+import { greeting } from '../../features/dashboard/utils';
 import { useI18n } from '../../services/i18n';
 import { useTheme } from '../../services/theme/ThemeContext';
 import { Logo } from '../brand/Logo';
@@ -17,10 +18,10 @@ export interface TopBarProps {
 }
 
 /**
- * The one bar across the top of the desktop app. In the desktop (Tauri) window it is also the title
- * bar (there is no system one): empty space drags the window, and minimise / maximise / close sit at
- * the end. In a browser it is a plain top bar. A phone has none: the page owns the whole screen and
- * the dock holds navigation.
+ * The one bar across the top of the desktop app: brand, where you are, then search, notifications,
+ * theme and profile. In the desktop (Tauri) window it is also the title bar (there is no system one):
+ * empty space drags the window, and minimise / maximise / close sit at the end. A phone has none: each
+ * page carries its own heading.
  */
 export function TopBar({ title, onSearchClick, children, compact = false }: TopBarProps) {
   const location = useLocation();
@@ -28,9 +29,9 @@ export function TopBar({ title, onSearchClick, children, compact = false }: TopB
   const { t } = useI18n();
   const win = useDesktopWindow();
 
-  const displayTitle = title ?? titleForPath(location.pathname);
+  const displayTitle = title ?? (location.pathname === '/' ? `${greeting()}.` : titleForPath(location.pathname));
 
-  const themeIcon = theme === 'system' ? 'laptop' : resolvedTheme === 'dark' ? 'moon' : 'sun';
+  const themeIcon = theme === 'system' ? 'laptop' : resolvedTheme === 'dark' ? 'sun' : 'moon';
   const themeTitle =
     theme === 'system'
       ? t('Tema: Otomatis (Mengikuti Sistem)')
@@ -52,26 +53,33 @@ export function TopBar({ title, onSearchClick, children, compact = false }: TopB
         <span className={styles.brandName}>stuby</span>
       </Link>
 
-      {!compact && <h2 className={styles.pageTitle}>{displayTitle}</h2>}
+      {!compact && <p className={styles.pageTitle}>{displayTitle}</p>}
 
-      {!compact && (
-        <button
-          type="button"
-          onClick={onSearchClick}
-          className={styles.searchTrigger}
-          aria-label={t('Cari materi atau topik')}
-          title={t('Cari (Ctrl+K)')}
-        >
-          <Icon name="search" size={16} />
-          <span>{t('Cari materi atau topik...')}</span>
-          <kbd className={styles.kbd}>Ctrl K</kbd>
+      <div className={styles.rightSection}>
+        {!compact && (
+          <>
+            <button
+              type="button"
+              onClick={onSearchClick}
+              className={styles.iconBtn}
+              aria-label={t('Cari materi atau topik')}
+              title={t('Cari (Ctrl+K)')}
+            >
+              <Icon name="search" size={22} />
+            </button>
+            <Link to="/notifikasi" className={styles.iconBtn} aria-label={t('Notifikasi')} title={t('Notifikasi')}>
+              <Icon name="bell" size={22} />
+            </Link>
+          </>
+        )}
+        <button type="button" onClick={toggleTheme} className={styles.iconBtn} aria-label={themeTitle} title={themeTitle}>
+          <Icon name={themeIcon} size={22} />
         </button>
-      )}
-
-      <div className={styles.rightSection} data-push={compact || undefined}>
-        <button type="button" onClick={toggleTheme} className={styles.roundBtn} aria-label={themeTitle} title={themeTitle}>
-          <Icon name={themeIcon} size={17} />
-        </button>
+        {!compact && (
+          <Link to="/profil" className={`${styles.iconBtn} ${styles.avatar}`} aria-label={t('Profil')} title={t('Profil')}>
+            <Icon name="user" size={22} />
+          </Link>
+        )}
         {children}
       </div>
 

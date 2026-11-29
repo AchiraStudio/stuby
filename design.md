@@ -1,5 +1,17 @@
 # Stuby: current design direction
 
+## 2026-11-29: the UI follows `stuby-ui-home-v2.figcraft`
+
+The design file (page "Final · 6 areas", plus the v2 screens on pages 01 to 12) is the source for layout. Colours, type and radii are unchanged. Where the notes below disagree with it, the file wins:
+
+- The bottom bar is **permanent** (it holds the AI tutor input and pages reserve room for it). It no longer auto-hides.
+- Desktop bar: Home, Materials, Community, AI input, Opportunities, Games, More. Phone: Home, Materials, AI tutor (raised), Community, More. Everything else is on `/lainnya`.
+- Dark panels with a slanted seam carry the one primary action on a screen (Home spotlight, Weak questions, Flashcards, quiz result, sign-in).
+- Home no longer has four stat tiles, side or strip banners, or a separate phone composition; one view reorders for phones.
+- Where the design shows data the server does not have (calendar sessions, community posts, messages, AI answers), the screen shows real study tasks or says the service is not there. Never sample data.
+- Not yet matched to the file: Profile, material workspace, quiz runner, game session, concept mastery, Help. They have the new shell but their earlier page layout.
+
+
 > This section is the direction the UI is built to. The "Frost" brief below it is **superseded** wherever
 > they disagree (it asked for glass everywhere; the owner asked for less glass and the logo's colours).
 > Source: the owner's requests of 2026-11-12 (use the panda logo's identity, reduce the liquid-glass look,

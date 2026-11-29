@@ -21,20 +21,19 @@ describe('Feature 7: Top Application Bar', () => {
   it('07.1 - Dynamic Route Title Propagation', () => {
     // On /materi
     const { unmount } = renderWithProviders(<TopBar />, { route: '/materi' });
-    expect(screen.getByRole('heading', { level: 2 }).textContent).toContain('Perpustakaan Materi');
+    expect(screen.getByRole('banner').textContent).toContain('Materi');
     unmount();
 
-    // On /
+    // On / the bar greets instead of naming the page
     renderWithProviders(<TopBar />, { route: '/' });
-    expect(screen.getByRole('heading', { level: 2 }).textContent).toContain('Beranda');
+    expect(screen.getByRole('banner').textContent).toMatch(/Selamat (pagi|siang|sore|malam)\./);
   });
 
   it('07.2 - Search Trigger Accessibility & Keyboard Hint', () => {
     renderWithProviders(<TopBar />);
 
     const searchBtn = screen.getByRole('button', { name: 'Cari materi atau topik' });
-    expect(searchBtn).toBeTruthy();
-    expect(screen.getByText('Ctrl K')).toBeTruthy();
+    expect(searchBtn.getAttribute('title')).toContain('Ctrl+K');
   });
 
   it('07.3 - Search Click Callback Execution', () => {

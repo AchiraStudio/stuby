@@ -13,6 +13,8 @@ export interface InputProps
   onClear?: () => void;
   multiline?: boolean;
   rows?: number;
+  /** A control drawn inside the field, at its end. */
+  trailing?: React.ReactNode;
 }
 
 export const Input = React.forwardRef<
@@ -30,6 +32,7 @@ export const Input = React.forwardRef<
       onClear,
       multiline = false,
       rows = 3,
+      trailing,
       value,
       className = '',
       disabled,
@@ -91,6 +94,7 @@ export const Input = React.forwardRef<
               <Icon name="x" size={14} />
             </button>
           )}
+          {trailing}
         </div>
         {error && (
           <p id={errorId} role="alert" className={styles.error}>

@@ -14,6 +14,7 @@ import {
 import { useRpcQuery } from '../../hooks/useRpcQuery';
 import { MinutesChart, TrendChart } from './charts';
 import type { HubSummary, ProgressResponse } from './types';
+import { SectionTabs } from '../../components/layout/SectionTabs';
 import styles from './Progress.module.css';
 import { tr, currentLocale } from '../../services/i18n';
 
@@ -64,9 +65,10 @@ export function ProgressView() {
     <div className={styles.page}>
       <PageHeader
         eyebrow={tr('Wawasan')}
-        title={tr('Progres Pembelajaran')}
+        title={tr('Progres')}
         description={tr('Ringkasan nyata dari kuis, waktu belajar, dan penguasaan topikmu. Angka kosong berarti belum ada data, bukan nol.')}
       />
+      <SectionTabs />
 
       {!hasActivity && (
         <EmptyState

@@ -38,7 +38,7 @@ describe('GamesHub', () => {
 
   it('renders real hub data: level, modes, missions and card due count', async () => {
     renderWithProviders(<GamesHub />, { route: '/game' });
-    expect(await screen.findByRole('heading', { level: 1, name: 'Game Belajar' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Game' })).toBeTruthy();
     expect(screen.getByText('Ajari Aku')).toBeTruthy();
     expect(screen.getByText('Ujian Boss')).toBeTruthy();
     expect(screen.getByText('Selesaikan 1 permainan')).toBeTruthy();
@@ -78,6 +78,6 @@ describe('GamesHub', () => {
   it('says that daily challenges, tournaments and leaderboards are not available instead of faking them', async () => {
     renderWithProviders(<GamesHub />, { route: '/game' });
     expect(await screen.findByText(/Tantangan harian, turnamen, dan papan peringkat/)).toBeTruthy();
-    expect(screen.getAllByText('Belum tersedia').length).toBeGreaterThan(0);
+    expect(screen.getByText(/belum tersedia./)).toBeTruthy();
   });
 });

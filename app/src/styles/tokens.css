@@ -127,8 +127,9 @@
   /* Shell */
   --topbar-height: 56px;
   --titlebar-height: 32px;
-  --dock-height: 64px;
-  --dock-gap: 14px;
+  --appbar-height: 76px;
+  --dock-height: 72px;
+  --dock-gap: 24px;
   --shell-gap: 0px;
   --mobilenav-height: 92px;
 
@@ -161,6 +162,10 @@
   --tint-mint: var(--tint-leaf);
 
   color-scheme: light;
+}
+
+@media (max-width: 768px) {
+  :root { --dock-gap: 12px; }
 }
 
 /* Spring easing with real overshoot where the engine supports linear(); the cubic-bezier above

@@ -15,6 +15,7 @@ import {
 import { errorMessage, useRpcQuery } from '../../hooks/useRpcQuery';
 import { dropCache, rpcCall } from '../../services/api/rpc';
 import type { AttemptResponse, QuizSummary } from './types';
+import { SectionTabs } from '../../components/layout/SectionTabs';
 import styles from './Quizzes.module.css';
 import { tr, currentLocale } from '../../services/i18n';
 
@@ -86,6 +87,7 @@ export function QuizzesView() {
           </Link>
         }
       />
+      <SectionTabs />
 
       {loading && !data && (
         <div className={styles.list} aria-busy="true" aria-label={tr('Memuat daftar kuis')}>

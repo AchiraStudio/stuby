@@ -8,6 +8,11 @@ Format penulisan mengikuti pedoman [Keep a Changelog](https://keepachangelog.com
 ## [Belum dirilis]
 
 ### Berubah
+- **UI baru dari berkas desain `stuby-ui-home-v2`** (cabang `beta`). Bilah atas baru (cari, notifikasi, tema, profil) dan bilah bawah tetap: di desktop berisi Beranda, Materi, Komunitas, kolom tanya tutor AI, Peluang, Game, Lainnya; di ponsel lima tab dengan tutor AI menonjol di tengah. Bilah tidak lagi menghilang sendiri; menu tahan di ponsel tetap ada.
+- Beranda, Materi (rak buku; daftar lengkap pindah ke `/materi/semua`), Game (jalur konsep dari `concepts_list`), Peluang (linimasa dan tiket tenggat), Tutor AI, halaman Lainnya (`/lainnya`), masuk/daftar, Soal Lemah, Kartu Belajar, hasil kuis, Pengaturan, dan 404 mengikuti desain.
+- Slot banner `side` dan `strip` tidak lagi tampil; Beranda hanya punya satu panel sorotan (peluang dari server dan banner `hero`).
+- Komunitas, Pesan, Notifikasi, dan Tutor AI tetap berkata jujur bahwa layanannya belum ada; tidak ada data contoh.
+- **Perbaikan**: ubin logo bisa kosong di wadah lebar; tab daftar di layar masuk terbaca "List" dalam bahasa Inggris.
 - **Profil bergaya media sosial** (desktop dan seluler): sampul berwarna, foto profil (diunggah, dipotong persegi, dikecilkan otomatis), nama pengguna, tagline, bio, lokasi, tautan ke situs lain, statistik belajar nyata (streak, kuis, materi, akurasi), kartu "Lengkapi profilmu", dan tab Aktivitas / Tentang / Jenjang / Privasi. Data tambahan disimpan di `contact_info` profil dan divalidasi server (hanya tautan http/https, avatar hanya gambar, batas panjang).
 - **Perbaikan**: logo di ubin aplikasi tampil kecil (12 px di ubin 36 px); halaman bisa punya dua bilah gulir (body `min-height: 100vh` vs shell `100dvh`); bilah gulir kini disembunyikan di seluruh aplikasi (gulir tetap berfungsi).
 - **Proyek diganti nama menjadi Stuby.** Crate `belajar-*` menjadi `stuby-*`, aplikasi `Stuby` (identifier `app.stuby.client`), berkas pengaturan `stuby.env`, variabel `STUBY_*`, layanan systemd `stuby`. Peran database `belajar_app` dan berkas migrasi SQL sengaja tidak diubah (sudah diterapkan di database). Folder pengaturan desktop berpindah dari `app.belajar.client` ke `app.stuby.client`, jadi salin `belajar.env` lama sebagai `stuby.env`.

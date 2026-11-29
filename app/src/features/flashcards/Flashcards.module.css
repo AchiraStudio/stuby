@@ -1,4 +1,4 @@
-.page { display: flex; flex-direction: column; gap: 16px; max-width: 920px; margin: 0 auto; width: 100%; }
+.page { display: flex; flex-direction: column; gap: 16px; width: 100%; }
 .statGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
 
 .doneBanner {
@@ -25,16 +25,17 @@
 .card {
   flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
   padding: 32px 28px; text-align: center; font: inherit; color: var(--text-primary);
-  background: var(--surface-solid); border: 1px solid var(--border); border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-ambient); cursor: pointer; animation: cardIn 180ms ease-out;
+  background: #313532; color: #F4F6EE; border: 2px solid transparent; border-radius: var(--radius-xl);
+  cursor: pointer; animation: cardIn 180ms ease-out;
 }
-button.card:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+button.card:hover { border-color: var(--fill); }
 button.card:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.cardBack { cursor: default; background: linear-gradient(180deg, var(--surface-solid), color-mix(in srgb, var(--accent-soft) 55%, var(--surface-solid))); }
-.cardSource { font-size: var(--text-xs); color: var(--text-muted); letter-spacing: var(--tracking-wide);  overflow-wrap: anywhere; }
+.cardBack { cursor: default; }
+.cardBack .cardText { color: var(--fill); }
+.cardSource { font-size: var(--text-xs); color: #B9C2B3; letter-spacing: var(--tracking-wide);  overflow-wrap: anywhere; }
 .cardText { font-size: var(--text-2xl); font-weight: 600; line-height: var(--leading-snug); letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .cardDef { font-family: var(--font-serif); font-size: var(--text-xl); font-weight: 450; line-height: var(--leading-relaxed); }
-.cardHint { font-size: var(--text-sm); color: var(--text-muted); }
+.cardHint { font-size: var(--text-sm); color: #B9C2B3; }
 
 .rates { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .rate {

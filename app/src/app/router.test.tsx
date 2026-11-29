@@ -57,7 +57,7 @@ describe('AppRoutes', () => {
     renderAt('/materi');
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { level: 1, name: 'Materi Belajar' })).toBeTruthy();
+      expect(screen.getByRole('heading', { level: 1, name: 'Materi' })).toBeTruthy();
     });
   });
 

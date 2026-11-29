@@ -25,19 +25,19 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Belajar',
     items: [
-      { path: '/materi', label: 'Materi', title: 'Perpustakaan Materi', icon: 'folder', keywords: 'unggah catatan perpustakaan' },
+      { path: '/materi', label: 'Materi', icon: 'folder', keywords: 'unggah catatan perpustakaan' },
       { path: '/kuis', label: 'Kuis', icon: 'quiz', keywords: 'ujian latihan soal' },
       { path: '/soal-lemah', label: 'Soal Lemah', icon: 'target', keywords: 'ulangi salah review' },
       { path: '/kartu', label: 'Kartu Belajar', icon: 'cards', keywords: 'flashcard anki sm-2' },
-      { path: '/progres', label: 'Progres', title: 'Progres Pembelajaran', icon: 'chart', keywords: 'statistik penguasaan streak' },
+      { path: '/progres', label: 'Progres', icon: 'chart', keywords: 'statistik penguasaan streak' },
     ],
   },
   {
     label: 'Jelajahi',
     items: [
-      { path: '/peluang', label: 'Beasiswa & Peluang', icon: 'graduation', keywords: 'beasiswa kompetisi lomba' },
+      { path: '/peluang', label: 'Beasiswa & Peluang', title: 'Peluang', icon: 'graduation', keywords: 'beasiswa kompetisi lomba' },
       { path: '/komunitas', label: 'Komunitas', icon: 'users', soon: true, keywords: 'grup diskusi' },
-      { path: '/game', label: 'Game & Tantangan', title: 'Game Belajar', icon: 'game', keywords: 'permainan peta konsep' },
+      { path: '/game', label: 'Game', icon: 'game', keywords: 'permainan peta konsep' },
     ],
   },
 ];
@@ -50,7 +50,7 @@ export const FOOTER_ENTRIES: NavEntry[] = [
 
 /** Contextual destinations reached from the top bar and the "Lainnya" sheet. */
 export const SECONDARY_ENTRIES: NavEntry[] = [
-  { path: '/asisten', label: 'Asisten AI', icon: 'sparkles', soon: true },
+  { path: '/asisten', label: 'Tutor AI', icon: 'message', soon: true },
   { path: '/pesan', label: 'Pesan', icon: 'message', soon: true },
   { path: '/notifikasi', label: 'Notifikasi', icon: 'bell', soon: true },
   { path: '/bantuan', label: 'Bantuan & Keamanan', icon: 'help-circle', keywords: 'faq privasi aman' },
@@ -63,36 +63,83 @@ export const ALL_ENTRIES: NavEntry[] = [
 ];
 
 /**
- * What holding a bottom-bar tab on a phone offers: that tab's neighbours from the desktop sidebar.
- * Keys are the tab's path (`more` is the "Lainnya" button); values are routes from `ALL_ENTRIES`.
- * Every route is reachable from exactly one menu. When desktop grows more tabs, add them here.
+ * The bottom bar (design: stuby-ui-home-v2, "Final · 6 areas"). Desktop shows three destinations, the
+ * AI tutor input, then two more and "Lainnya". A phone shows five tabs with the AI tutor raised in the
+ * middle. Everything that has no slot of its own is listed on the "Lainnya" page.
  */
-export const MOBILE_TAB_MENUS: Record<string, string[]> = {
-  '/': ['/', '/notifikasi', '/pesan'],
-  '/materi': ['/materi', '/kartu', '/asisten'],
-  '/kuis': ['/kuis', '/soal-lemah', '/progres'],
-  '/game': ['/game', '/peluang', '/komunitas'],
-  more: ['/profil', '/pengaturan', '/bantuan'],
+export const MORE_PATH = '/lainnya';
+export const TUTOR_PATH = '/asisten';
+
+export interface BarItem {
+  path: string;
+  label: string;
+  icon: IconName;
+}
+
+const HOME: BarItem = { path: '/', label: 'Beranda', icon: 'home' };
+const MATERIALS: BarItem = { path: '/materi', label: 'Materi', icon: 'folder' };
+const COMMUNITY: BarItem = { path: '/komunitas', label: 'Komunitas', icon: 'users' };
+const TUTOR: BarItem = { path: TUTOR_PATH, label: 'Tutor AI', icon: 'message' };
+const MORE: BarItem = { path: MORE_PATH, label: 'Lainnya', icon: 'menu' };
+
+export const DESKTOP_BAR_START: BarItem[] = [HOME, MATERIALS, COMMUNITY];
+export const DESKTOP_BAR_END: BarItem[] = [
+  { path: '/peluang', label: 'Peluang', icon: 'graduation' },
+  { path: '/game', label: 'Game', icon: 'game' },
+  MORE,
+];
+export const PHONE_BAR: BarItem[] = [HOME, MATERIALS, TUTOR, COMMUNITY, MORE];
+
+/** The pages that belong to each bar item, so the item stays lit while you are inside its section. */
+const SECTIONS: Record<string, string[]> = {
+  '/': ['/', '/notifikasi'],
+  '/materi': ['/materi', '/kuis', '/soal-lemah', '/kartu', '/progres', '/latihan', '/hasil'],
+  '/komunitas': ['/komunitas', '/pesan'],
+  [TUTOR_PATH]: [TUTOR_PATH],
+  '/peluang': ['/peluang'],
+  '/game': ['/game'],
+  [MORE_PATH]: [MORE_PATH, '/profil', '/pengaturan', '/bantuan'],
 };
+
+export function isBarItemActive(current: string, path: string, phone: boolean): boolean {
+  const owned = [...(SECTIONS[path] ?? [path])];
+  // A phone has no slot for Opportunities or Games: they live under "Lainnya".
+  if (phone && path === MORE_PATH) owned.push('/peluang', '/game');
+  return owned.some((p) => isRouteActive(current, p));
+}
+
+export interface MoreEntry {
+  path: string;
+  hint: string;
+}
+
+/** The "Lainnya" page. A phone also lists the two destinations its bar has no room for. */
+export const MORE_PHONE_ONLY: MoreEntry[] = [
+  { path: '/peluang', hint: 'Beasiswa dan kompetisi' },
+  { path: '/game', hint: 'Tantangan dari materimu' },
+];
+export const MORE_ENTRIES: MoreEntry[] = [
+  { path: '/kuis', hint: 'Mode latihan dan ujian' },
+  { path: '/soal-lemah', hint: 'Ulangi yang pernah salah' },
+  { path: '/kartu', hint: 'Ulangan berjadwal' },
+  { path: '/progres', hint: 'Waktu belajar dan nilai' },
+  { path: '/pesan', hint: 'Percakapan dan grup belajar' },
+  { path: '/notifikasi', hint: 'Pengingat dan tenggat' },
+  { path: '/profil', hint: 'Jenjang belajarmu' },
+  { path: '/pengaturan', hint: 'Bahasa, tema, target' },
+  { path: '/bantuan', hint: 'Data dan pelaporan' },
+];
 
 /**
- * The desktop dock shows every destination at once, in these groups (a thin divider between groups).
- * The first two groups carry text labels; the rest are icon-only with tooltips. The search button is
- * placed at the start of the last group by the dock itself.
+ * What holding a bar tab on a phone offers: that tab’s neighbours. Keys are the tab’s path; values are
+ * routes from `ALL_ENTRIES`. The AI tutor tab has no menu.
  */
-/** Shorter words for the dock's visible labels (the full name stays as the tooltip and accessible name). */
-export const DOCK_LABELS: Record<string, string> = {
-  '/soal-lemah': 'Lemah',
-  '/kartu': 'Kartu',
-  '/peluang': 'Peluang',
+export const MOBILE_TAB_MENUS: Record<string, string[]> = {
+  '/': ['/', '/notifikasi'],
+  '/materi': ['/materi', '/kuis', '/soal-lemah', '/kartu', '/progres'],
+  '/komunitas': ['/komunitas', '/pesan'],
+  [MORE_PATH]: ['/peluang', '/game', '/profil', '/pengaturan', '/bantuan'],
 };
-
-export const DOCK_SECTIONS: string[][] = [
-  ['/', '/materi', '/kuis', '/soal-lemah', '/kartu', '/progres'],
-  ['/peluang', '/komunitas', '/game'],
-  ['/asisten', '/pesan', '/notifikasi'],
-  ['/bantuan', '/profil', '/pengaturan'],
-];
 
 export function entryForPath(path: string): NavEntry | undefined {
   return ALL_ENTRIES.find((e) => e.path === path);
@@ -104,6 +151,7 @@ export function isRouteActive(current: string, path: string): boolean {
 }
 
 const EXTRA_TITLES: Record<string, string> = {
+  '/lainnya': 'Lainnya',
   '/latihan': 'Kerjakan Kuis',
   '/hasil': 'Hasil Kuis',
   '/game/peta': 'Peta Penguasaan',

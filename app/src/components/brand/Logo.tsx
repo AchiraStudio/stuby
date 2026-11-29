@@ -35,7 +35,8 @@ export function Logo({
   );
   if (!tile) return React.cloneElement(img, { className: `${styles.img} ${className}`.trim() });
   return (
-    <span className={`${styles.tile} ${className}`.trim()} style={{ width: size, height: size }}>
+    // Padding in px: a percentage would follow the parent's width and could swallow the picture.
+    <span className={`${styles.tile} ${className}`.trim()} style={{ width: size, height: size, padding: Math.round(size * 0.07) }}>
       {img}
     </span>
   );

@@ -102,7 +102,7 @@ describe('Shell & Layout Components', () => {
   describe('TopBar', () => {
     it('displays page title derived from current route', () => {
       renderWithShell(<TopBar />, '/materi');
-      expect(screen.getByText('Perpustakaan Materi')).toBeTruthy();
+      expect(screen.getByText('Materi')).toBeTruthy();
       expect(screen.getByRole('button', { name: /cari materi atau topik/i })).toBeTruthy();
     });
 
@@ -128,7 +128,7 @@ describe('Shell & Layout Components', () => {
   });
 
   describe('AppShell', () => {
-    it('renders the shell: skip link, top bar, page area and the floating dock', () => {
+    it('renders the shell: skip link, top bar, page area and the bottom bar', () => {
       vi.stubGlobal(
         'fetch',
         vi.fn(() => Promise.resolve(Response.json({ status: 'ok', service: 'stuby', version: '0.1.0' }))),

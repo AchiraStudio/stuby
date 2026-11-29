@@ -16,6 +16,7 @@ import { DocumentCard } from './DocumentCard';
 import { DocumentRow } from './DocumentRow';
 import { UploadDialog } from './UploadDialog';
 import { SubjectManageDialog } from './SubjectManageDialog';
+import { SectionTabs } from '../../components/layout/SectionTabs';
 import styles from './Materials.module.css';
 import { tr, currentLocale } from '../../services/i18n';
 
@@ -239,6 +240,8 @@ export function MaterialsView() {
           </Button>
         </div>
       </header>
+
+      <SectionTabs />
 
       {/* Toolbar */}
       <div className={styles.toolbar}>

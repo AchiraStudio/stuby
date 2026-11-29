@@ -33,6 +33,7 @@ export function LoginView({
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [reveal, setReveal] = useState(false);
 
   const switchMode = (next: AuthMode) => {
     if (busy || next === mode) return;
@@ -110,11 +111,6 @@ export function LoginView({
         aria-label={win ? t('Bilah judul aplikasi') : undefined}
         onMouseDown={win?.onDragMouseDown}
       >
-        <div className={styles.brand}>
-          <Logo variant="mark" tile size={34} />
-          <span className={styles.brandName}>stuby</span>
-        </div>
-
         <div className={styles.topRight}>
           {themeCtx && (
             <button
@@ -132,133 +128,100 @@ export function LoginView({
       </header>
 
       <main className={styles.screen} aria-labelledby="login-title">
-        <div className={styles.bento}>
-          <aside className={styles.showcase} aria-hidden="false">
-            <div className={styles.showcaseBrand}>
-              <span className={styles.pandaTile}>
-                <Logo variant="mark" tile size={64} />
-              </span>
-              <span className={styles.wordmark}>stuby</span>
-            </div>
+        <aside className={styles.showcase}>
+          <div className={styles.showcaseBrand}>
+            <Logo variant="mark" tile size={34} />
+            <span className={styles.brandName}>stuby</span>
+          </div>
+          <p className={styles.tagline}>
+            <span>{t('Rencanakan.')}</span>
+            <span>{t('Pelajari.')}</span>
+            <span>{t('Tanyakan.')}</span>
+          </p>
+          <p className={styles.pitch}>{t('Kalender belajar, materi, dan tutor AI dalam satu tempat.')}</p>
+        </aside>
 
-            <p className={styles.tagline}>{t('Ruang belajar pribadimu, cepat dan siap offline.')}</p>
+        <form className={styles.form} onSubmit={submit} noValidate>
+          <div className={styles.mobileBrand}>
+            <Logo variant="mark" tile size={40} />
+            <span className={styles.brandName}>stuby</span>
+          </div>
 
-            <ul className={styles.pillars}>
-              <li className={styles.pillar}>
-                <span className={`${styles.pillarIcon} ${styles.pillarLeaf}`} aria-hidden="true">
-                  <Icon name="book" size={18} />
-                </span>
-                <span>{t('Data belajar tersimpan di perangkat')}</span>
-              </li>
-              <li className={styles.pillar}>
-                <span className={`${styles.pillarIcon} ${styles.pillarSun}`} aria-hidden="true">
-                  <Icon name="shield" size={18} />
-                </span>
-                <span>{t('Akun terpisah & aman dengan Argon2id')}</span>
-              </li>
-              <li className={styles.pillar}>
-                <span className={`${styles.pillarIcon} ${styles.pillarCream}`} aria-hidden="true">
-                  <Icon name="globe" size={18} />
-                </span>
-                <span>{t('Metadata sinkronisasi siap untuk Supabase')}</span>
-              </li>
-            </ul>
-          </aside>
+          <div className={styles.modeTabs} role="tablist" aria-label={t('Pilih mode akun')}>
+            <button type="button" role="tab" aria-selected={mode === 'signin'} className={styles.modeTab} onClick={() => switchMode('signin')}>
+              {t('Masuk')}
+            </button>
+            <button type="button" role="tab" aria-selected={mode === 'signup'} className={styles.modeTab} onClick={() => switchMode('signup')}>
+              {t('Buat akun')}
+            </button>
+          </div>
 
-          <form className={styles.card} onSubmit={submit} noValidate>
-            <div className={styles.cardTop}>
-              <div className={styles.mobileBrand}>
-                <Logo variant="mark" tile size={40} />
-                <span className={styles.mobileWordmark}>stuby</span>
-              </div>
-              <span className={styles.syncPill}>
-                <Icon name="shield" size={14} aria-hidden="true" />
-                {localMode ? t('Lokal · Siap Supabase') : t('Siap sinkronisasi cloud')}
-              </span>
-            </div>
-
-            <div className={styles.modeTabs} role="tablist" aria-label={t('Pilih mode akun')}>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === 'signin'}
-                className={styles.modeTab}
-                onClick={() => switchMode('signin')}
-              >
-                {t('Masuk')}
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === 'signup'}
-                className={styles.modeTab}
-                onClick={() => switchMode('signup')}
-              >
-                {t('Daftar')}
-              </button>
-            </div>
-
-            <div className={styles.heading}>
-              <h1 id="login-title" className={styles.title}>
-                {mode === 'signup' ? t('Buat akun Stuby') : t('Masuk ke Stuby')}
-              </h1>
-              <p className={styles.lead}>
-                {mode === 'signup'
-                  ? t('Akun disimpan di database lokal perangkat ini dan siap disinkronkan ke Supabase nanti.')
-                  : t('Masuk dengan akun lokalmu untuk membuka ruang belajar pribadimu.')}
-              </p>
-            </div>
-
-            <div className={styles.fields}>
-              {mode === 'signup' && (
-                <Input
-                  label={t('Nama lengkap')}
-                  type="text"
-                  autoComplete="name"
-                  placeholder={t('Nama panggilan atau nama lengkap')}
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                  icon="user"
-                  data-autofocus
-                  autoFocus
-                />
-              )}
-
-              <Input
-                label={t('Email')}
-                type="email"
-                autoComplete="email"
-                placeholder="nama@email.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                icon="globe"
-              />
-
-              <Input
-                label={t('Kata sandi')}
-                type="password"
-                autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-                placeholder={mode === 'signup' ? t('Minimal 8 karakter') : undefined}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                error={error || undefined}
-                icon="lock"
-                data-autofocus={mode === 'signin' ? '' : undefined}
-                autoFocus={mode === 'signin'}
-              />
-            </div>
-
-            <Button type="submit" variant="primary" size="lg" fullWidth loading={busy} disabled={!canSubmit}>
-              {mode === 'signup' ? t('Buat akun & mulai') : t('Masuk')}
-            </Button>
-
-            <p className={styles.fine}>
+          <div className={styles.heading}>
+            <h1 id="login-title" className={styles.title}>
+              {mode === 'signup' ? t('Buat akunmu') : t('Selamat datang lagi')}
+            </h1>
+            <p className={styles.lead}>
               {mode === 'signup'
-                ? t('Kata sandi di-hash dengan Argon2id di perangkat ini. Data bisa disinkronkan ke cloud kapan saja nanti.')
-                : t('Kata sandi diverifikasi langsung di server lokal Stuby dan tidak pernah disimpan dalam bentuk teks.')}
+                ? localMode
+                  ? t('Ruang belajarmu, disimpan di perangkat ini.')
+                  : t('Ruang belajarmu, disimpan di server Stuby ini.')
+                : t('Masuk untuk melanjutkan dari tempat terakhir.')}
             </p>
-          </form>
-        </div>
+          </div>
+
+          <div className={styles.fields}>
+            {mode === 'signup' && (
+              <Input
+                label={t('Nama lengkap')}
+                type="text"
+                autoComplete="name"
+                placeholder={t('Nama panggilan atau nama lengkap')}
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+                data-autofocus
+                autoFocus
+              />
+            )}
+
+            <Input
+              label={t('Email')}
+              type="email"
+              autoComplete="email"
+              placeholder="nama@email.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+
+            <Input
+              label={t('Kata sandi')}
+              type={reveal ? 'text' : 'password'}
+              autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+              placeholder={mode === 'signup' ? t('Minimal 8 karakter') : undefined}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              error={error || undefined}
+              data-autofocus={mode === 'signin' ? '' : undefined}
+              autoFocus={mode === 'signin'}
+              trailing={
+                <button
+                  type="button"
+                  className={styles.reveal}
+                  aria-label={t('Tampilkan kata sandi')}
+                  aria-pressed={reveal}
+                  onClick={() => setReveal((v) => !v)}
+                >
+                  <Icon name="eye" size={18} />
+                </button>
+              }
+            />
+          </div>
+
+          <Button type="submit" variant="primary" size="lg" fullWidth loading={busy} disabled={!canSubmit}>
+            {mode === 'signup' ? t('Buat akun & mulai') : t('Masuk')}
+          </Button>
+
+          <p className={styles.fine}>{t('Kata sandi di-hash dan tidak pernah disimpan sebagai teks biasa.')}</p>
+        </form>
       </main>
     </div>
   );
