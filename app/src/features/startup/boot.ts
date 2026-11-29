@@ -1,3 +1,4 @@
+import { reducedMotion } from '../../services/motion/preference';
 import { apiFetch, ApiError } from '../../services/api/client';
 import { rpcCall } from '../../services/api/rpc';
 
@@ -20,7 +21,7 @@ export const INITIAL_STEPS: StartupStep[] = [
  */
 export function startupTiming(): { minMs: number; leaveMs: number; retryGapMs: number } {
   if (import.meta.env.MODE === 'test') return { minMs: 0, leaveMs: 0, retryGapMs: 0 };
-  const calm = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const calm = reducedMotion();
   return calm ? { minMs: 700, leaveMs: 160, retryGapMs: 1200 } : { minMs: 2400, leaveMs: 520, retryGapMs: 1200 };
 }
 

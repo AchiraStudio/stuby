@@ -1,5 +1,6 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
+import { motionSwitch } from './src/services/motion/motionSwitch';
 
 // One Vite project, two targets: the web build and the Tauri shell both consume `dist/`
 // (MIGRATION_PLAN X-3). The dev proxy lets `npm run dev` talk to `cargo run -p stuby-server`.
@@ -11,6 +12,8 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig(({ mode, command }) => ({
   plugins: [react()],
   clearScreen: false,
+  // The in-app Animations setting governs every `prefers-reduced-motion` block.
+  css: { postcss: { plugins: [motionSwitch] } },
   server: {
     host: '127.0.0.1',
     port: 5173,

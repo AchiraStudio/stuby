@@ -8,6 +8,13 @@ profile; the v2 bottom bar stays with **Stuby Tutor** in the middle; holding a p
 slot. Until a community server exists the posts are labelled samples and the owner's uploads stay on the device. This is
 the one exception to "never sample data".
 
+## 2026-11-29: motion on every device
+
+The owner asked for the animations on every device, and their own PC has Windows animations off. Settings now has
+Animations: Always (default), Follow device, Off. Keep writing normal `prefers-reduced-motion` queries; the build
+(`services/motion/motionSwitch.ts`) rewrites them to `<html data-motion>`, and scripts ask `reducedMotion()`. Before
+shipping to the public, reconsider the default: "Follow device" is the accessible choice.
+
 ## 2026-11-29: motion
 
 The owner asked for smooth, satisfying motion on everything interactive; this raises the old MOTION dial. One vocabulary,

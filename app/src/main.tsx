@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './app/App';
+import { startMotionPreference } from './services/motion/preference';
 import './styles/global.css';
 
 const container = document.getElementById('root');
@@ -11,6 +12,8 @@ if (import.meta.env.MODE === 'mock') {
   const { installMockApi } = await import('./dev/mockApi');
   installMockApi();
 }
+
+startMotionPreference();
 
 createRoot(container).render(
   <StrictMode>

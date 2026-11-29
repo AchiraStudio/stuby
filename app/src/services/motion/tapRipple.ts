@@ -1,3 +1,5 @@
+import { reducedMotion } from './preference';
+
 /** What counts as a control worth acknowledging. */
 const CONTROLS = 'button:not(:disabled), a[href], [role="tab"], summary';
 
@@ -7,7 +9,7 @@ const CONTROLS = 'button:not(:disabled), a[href], [role="tab"], summary';
  */
 export function installTapRipple(doc: Document = document): () => void {
   const onDown = (e: PointerEvent) => {
-    if (e.button > 0 || doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    if (e.button > 0 || reducedMotion()) return;
     const control = (e.target as Element | null)?.closest?.(CONTROLS);
     if (!control) return;
     const ripple = doc.createElement('span');

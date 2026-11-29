@@ -33,6 +33,7 @@ import { useStudyTimer } from './useStudyTimer';
 import { useTocScrollspy } from './useTocScrollspy';
 import { useReadingPreferences } from './useReadingPreferences';
 import { NotesReader, NotesEditor, TanyaPanel } from '../notes';
+import { reducedMotion } from '../../services/motion/preference';
 import styles from './Workspace.module.css';
 import { tr } from '../../services/i18n';
 
@@ -163,7 +164,7 @@ export function WorkspaceShell() {
       if (!hit) {
         toast.warning(tr('Istilah itu tidak ditemukan di catatan.'));
       } else {
-        const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        const reduce = reducedMotion();
         hit.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
         hit.setAttribute('data-flash', '1');
         setTimeout(() => hit.removeAttribute('data-flash'), 1900);

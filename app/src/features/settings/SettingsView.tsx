@@ -7,6 +7,7 @@ import { apiFetch } from '../../services/api/client';
 import { dropCache, rpcCall } from '../../services/api/rpc';
 import { LANGUAGES, useI18n } from '../../services/i18n';
 import { useTheme, type ThemeMode } from '../../services/theme/ThemeContext';
+import { readMotionPreference, setMotionPreference, type MotionPreference } from '../../services/motion/preference';
 import { useAuth } from '../auth';
 import { useHealth } from '../health/useHealth';
 import styles from './Settings.module.css';
@@ -44,6 +45,12 @@ const AI_LANGUAGES = [
   { value: 'auto', label: 'Otomatis (ikuti bahasa materi)' },
   { value: 'id', label: 'Bahasa Indonesia' },
   { value: 'en', label: 'English' },
+];
+
+const MOTIONS: { value: MotionPreference; label: string; icon: IconName }[] = [
+  { value: 'on', label: 'Selalu', icon: 'sparkles' },
+  { value: 'system', label: 'Ikuti perangkat', icon: 'laptop' },
+  { value: 'off', label: 'Matikan', icon: 'pause' },
 ];
 
 const THEMES: { mode: ThemeMode; label: string; icon: IconName }[] = [
@@ -131,6 +138,7 @@ export function SettingsView() {
 
   const [aiCheck, setAiCheck] = useState<{ busy: boolean; text?: string; tone?: 'ok' | 'info' | 'bad' }>({ busy: false });
   const [confirmReset, setConfirmReset] = useState(false);
+  const [motion, setMotion] = useState<MotionPreference>(readMotionPreference);
   const [syncStatus, setSyncStatus] = useState<SyncStatusResponse | null>(null);
 
   useEffect(() => {
@@ -244,6 +252,35 @@ export function SettingsView() {
           className={styles.themeSeg}
           options={THEMES.map((o) => ({
             value: o.mode,
+            text: t(o.label),
+            icon: o.icon,
+            content: (
+              <>
+                <Icon name={o.icon} size={20} />
+                {t(o.label)}
+              </>
+            ),
+          }))}
+        />
+      </SurfaceCard>
+
+      <SurfaceCard className={styles.group} aria-labelledby="set-motion">
+        <div className={styles.groupHead}>
+          <h2 id="set-motion" className={styles.groupTitle}>
+            {t('Animasi')}
+          </h2>
+          <p className={styles.groupDesc}>{t('Gerak halus di seluruh aplikasi. "Ikuti perangkat" memakai pengaturan gerak HP atau komputermu.')}</p>
+        </div>
+        <RadioCards
+          label={t('Animasi')}
+          value={motion}
+          onChange={(next) => {
+            setMotion(next);
+            setMotionPreference(next);
+          }}
+          className={styles.themeSeg}
+          options={MOTIONS.map((o) => ({
+            value: o.value,
             text: t(o.label),
             icon: o.icon,
             content: (

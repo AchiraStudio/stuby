@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { Icon, useToast } from '../../components/ui';
 import kit from '../../components/ui/kit.module.css';
 import { useI18n } from '../../services/i18n';
+import { reducedMotion } from '../../services/motion/preference';
 import { useBanners } from '../banners';
 import { fetchOpportunities, trackOpportunity } from '../opportunities/api';
 import type { Opportunity } from '../opportunities/types';
@@ -82,7 +83,7 @@ export function Spotlight({ phone }: { phone: boolean }) {
 
   useEffect(() => {
     if (paused || held || count < 2) return;
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    if (reducedMotion()) return;
     const id = window.setInterval(() => setIndex((i) => (i + 1) % count), AUTO_MS);
     return () => window.clearInterval(id);
   }, [paused, held, count]);

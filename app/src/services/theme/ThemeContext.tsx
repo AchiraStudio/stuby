@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { reducedMotion } from '../motion/preference';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 export type ResolvedTheme = 'light' | 'dark';
@@ -21,17 +22,6 @@ function getSystemDark(): boolean {
   }
   try {
     return window.matchMedia('(prefers-color-scheme: dark)').matches;
-  } catch {
-    return false;
-  }
-}
-
-function getPrefersReducedMotion(): boolean {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-    return false;
-  }
-  try {
-    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   } catch {
     return false;
   }
@@ -172,7 +162,7 @@ export function ThemeProvider({
 
     // Apply brief animation class only after initial mount
     if (mounted) {
-      const prefersReducedMotion = getPrefersReducedMotion();
+      const prefersReducedMotion = reducedMotion();
 
       if (!prefersReducedMotion) {
         root.classList.add('theme-anim');

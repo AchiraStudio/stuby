@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { Link } from 'react-router';
 import { Icon, type IconName } from '../../components/ui';
 import { useI18n } from '../../services/i18n';
+import { reducedMotion } from '../../services/motion/preference';
 import { POSTER_T, authorByHandle, drawScene, type Post } from './samples';
 import styles from './Reels.module.css';
 
@@ -20,7 +21,6 @@ export interface ReelProps {
   onRemove?: () => void;
 }
 
-const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 const DOUBLE_TAP_MS = 280;
 
 /**
@@ -105,11 +105,13 @@ export function Reel(props: ReelProps) {
     paintBack(canvas.current);
     if (!active || paused || !post.seconds || reducedMotion()) return;
     let frame = 0;
+    let count = 0;
     const start = performance.now();
     const step = (now: number) => {
       const at = (((now - start) / 1000) % post.seconds!) / post.seconds!;
       drawScene(canvas.current, post, at);
-      paintBack(canvas.current);
+      // Blurred beyond recognising, so it need not repaint on every frame.
+      if (count++ % 8 === 0) paintBack(canvas.current);
       if (bar.current) bar.current.style.transform = `scaleX(${at})`;
       frame = window.requestAnimationFrame(step);
     };

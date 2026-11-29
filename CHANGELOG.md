@@ -8,6 +8,7 @@ Format penulisan mengikuti pedoman [Keep a Changelog](https://keepachangelog.com
 ## [Belum dirilis]
 
 ### Berubah
+- **Pengaturan Animasi** (Selalu / Ikuti perangkat / Matikan). Bawaannya "Selalu", sehingga gerak tetap tampil walau Windows atau Android meminta gerak dikurangi.
 - **Profil bergaya Instagram:** foto, angka, bio, tombol, sorotan (mata pelajaranmu), lalu tab Kiriman, Video, Tersimpan, dan Belajar. Profil orang lain memakai susunan yang sama. Jenjang belajar kini berupa menu turun di semua perangkat. Pengikut tetap 0 sampai ada server komunitas.
 - **Reels komunitas (pratinjau):** foto dan video dengan rasio apa pun ditampilkan utuh; komentar di lembar tinggi; nama membuka profil orangnya; kiriman sendiri tersimpan di perangkat saja. Kiriman contoh diberi label; belum ada server komunitas.
 - **Bilah ponsel:** tahan sebuah tab, pilih halaman, dan halaman itu mengambil tempat tab tersebut (tersimpan). Tombol tengah bernama **Stuby Tutor**.
