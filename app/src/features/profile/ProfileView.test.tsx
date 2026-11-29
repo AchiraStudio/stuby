@@ -1,5 +1,5 @@
 import React from 'react';
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockRpc, renderWithProviders } from '../../test/e2e/harness';
 import { ProfileView } from './ProfileView';
@@ -29,6 +29,23 @@ describe('ProfileView', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Sinta Nabila' })).toBeTruthy();
     expect(screen.getByText('pengikut').parentElement?.textContent).toBe('0pengikut');
     expect(screen.getByRole('heading', { name: 'Bagikan foto atau video pertamamu' })).toBeTruthy();
+  });
+
+  it('previews a new look straight away and drops it on close', async () => {
+    renderWithProviders(<ProfileView />);
+    await screen.findByRole('heading', { level: 1, name: 'Sinta Nabila' });
+    fireEvent.click(screen.getByRole('button', { name: 'Hias profil' }));
+    const editor = screen.getByRole('dialog', { name: 'Hias profil' });
+    const profileBox = () => document.querySelector('[data-shape]') as HTMLElement;
+    fireEvent.click(within(editor).getByRole('tab', { name: 'Foto' }));
+    fireEvent.click(within(editor).getByRole('button', { name: 'Segi enam' }));
+    expect(profileBox().dataset.shape).toBe('hexagon');
+    fireEvent.click(within(editor).getByRole('tab', { name: 'Bagian' }));
+    fireEvent.click(within(editor).getByRole('checkbox', { name: 'Angka pengikut' }));
+    expect(screen.queryByText('pengikut')).toBeNull();
+    fireEvent.click(within(editor).getByRole('button', { name: 'Tutup' }));
+    expect(profileBox().dataset.shape).toBe('circle');
+    expect(screen.getByText('pengikut')).toBeTruthy();
   });
 
   it('shows your subjects as highlights and keeps study details one tab away', async () => {

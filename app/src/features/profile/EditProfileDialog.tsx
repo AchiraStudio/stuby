@@ -135,7 +135,7 @@ export function EditProfileDialog({ open, onClose, profile, extras, focus = 'nam
         bio: bio.trim(),
         academic_interests: splitList(interests),
         skills: skillList,
-        extras: { handle, headline: headline.trim(), location: location.trim(), banner, avatar, links: cleanLinks },
+        extras: { ...extras, handle, headline: headline.trim(), location: location.trim(), banner, avatar, links: cleanLinks },
       });
       toast.success(t('Profil disimpan'));
       onClose();

@@ -46,6 +46,8 @@ pub struct UpdateProfileRequest {
 const MAX_CONTACT_INFO_BYTES: usize = 160_000;
 /// Largest accepted profile photo, as the data URL text. The app downsizes to ~256 px before sending.
 const MAX_AVATAR_CHARS: usize = 120_000;
+/// Largest accepted cover picture, likewise.
+const MAX_COVER_CHARS: usize = 60_000;
 const MAX_LINKS: usize = 6;
 const BANNER_TONES: [&str; 5] = ["bamboo", "sun", "ink", "cream", "leaf"];
 const AVATAR_PREFIXES: [&str; 3] = [
@@ -55,8 +57,8 @@ const AVATAR_PREFIXES: [&str; 3] = [
 ];
 
 /// `peer_profiles.contact_info` is free-form JSON that the profile page uses for the parts of a
-/// profile the table has no column for: `handle`, `headline`, `location`, `banner`, `avatar` and
-/// `links`. Whatever the client sends is rendered back to the owner (and a link becomes an `href`), so
+/// profile the table has no column for: `handle`, `headline`, `location`, `banner`, `avatar`,
+/// `cover`, `style` and `links`. Whatever the client sends is rendered back to the owner (and a link becomes an `href`), so
 /// it is checked here rather than trusted: only `http(s)` links, only image data URLs for the photo,
 /// bounded lengths everywhere. Unknown keys are allowed (older clients) but count toward the size cap.
 fn validate_contact_info(value: &Value) -> Result<(), &'static str> {
@@ -96,19 +98,26 @@ fn validate_contact_info(value: &Value) -> Result<(), &'static str> {
     {
         return Err("Warna sampul tidak dikenal.");
     }
+    let picture = |value: &str, max: usize| {
+        let payload = AVATAR_PREFIXES.iter().find_map(|p| value.strip_prefix(p));
+        payload.is_some_and(|p| {
+            !p.is_empty()
+                && value.len() <= max
+                && p.bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || c == b'+' || c == b'/' || c == b'=')
+        })
+    };
     if let Some(a) = text("avatar")?
         && !a.is_empty()
+        && !picture(a, MAX_AVATAR_CHARS)
     {
-        let payload = AVATAR_PREFIXES
-            .iter()
-            .find_map(|p| a.strip_prefix(p))
-            .ok_or("Foto profil harus berupa gambar WebP, JPEG, atau PNG.")?;
-        let b64 = payload
-            .bytes()
-            .all(|c| c.is_ascii_alphanumeric() || c == b'+' || c == b'/' || c == b'=');
-        if a.len() > MAX_AVATAR_CHARS || payload.is_empty() || !b64 {
-            return Err("Foto profil tidak valid atau terlalu besar.");
-        }
+        return Err("Foto profil tidak valid atau terlalu besar.");
+    }
+    if let Some(c) = text("cover")?
+        && !c.is_empty()
+        && !picture(c, MAX_COVER_CHARS)
+    {
+        return Err("Foto sampul tidak valid atau terlalu besar.");
     }
     match obj.get("links") {
         None | Some(Value::Null) => {}
@@ -138,10 +147,11 @@ fn validate_contact_info(value: &Value) -> Result<(), &'static str> {
     Ok(())
 }
 
-/// The peer directory lists many profiles at once, so the photo is left out of those answers.
+/// The peer directory lists many profiles at once, so the pictures are left out of those answers.
 fn without_avatar(mut dto: PeerProfileDto) -> PeerProfileDto {
     if let Some(obj) = dto.contact_info.as_object_mut() {
         obj.remove("avatar");
+        obj.remove("cover");
     }
     dto
 }
@@ -681,6 +691,19 @@ mod tests {
     }
 
     #[test]
+    fn checks_the_cover_and_allows_a_style() {
+        assert!(
+            validate_contact_info(&json!({
+                "cover": "data:image/webp;base64,AAAA",
+                "style": { "accent": "#FF5C8A", "order": ["posts", "about"] }
+            }))
+            .is_ok()
+        );
+        bad(json!({ "cover": "https://x.test/a.png" }));
+        bad(json!({ "cover": format!("data:image/png;base64,{}", "A".repeat(MAX_COVER_CHARS)) }));
+    }
+
+    #[test]
     fn rejects_bad_scalars() {
         bad(json!([]));
         bad(json!({ "handle": "Ab" }));
@@ -704,13 +727,14 @@ mod tests {
             bio: None,
             academic_interests: vec![],
             skills: vec![],
-            contact_info: json!({ "avatar": "data:image/png;base64,AAAA", "handle": "abc" }),
+            contact_info: json!({ "avatar": "data:image/png;base64,AAAA", "cover": "data:image/png;base64,AAAA", "handle": "abc" }),
             is_looking_for_team: 1,
             created_at: None,
             updated_at: None,
         };
         let out = without_avatar(dto);
         assert!(out.contact_info.get("avatar").is_none());
+        assert!(out.contact_info.get("cover").is_none());
         assert_eq!(out.contact_info["handle"], "abc");
     }
 }

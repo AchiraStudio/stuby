@@ -140,3 +140,38 @@ button.avatar { cursor: pointer; }
   .grid a:hover > :first-child { scale: 1.05; }
 }
 @keyframes bob { 50% { translate: 0 -3px; } }
+
+/* ---- what a person can change ------------------------------------------------------------------ */
+.profile { color: var(--text-primary); }
+.posts { display: grid; gap: 14px; }
+.cover { aspect-ratio: 3 / 1; overflow: hidden; border-radius: var(--radius-xl); background: linear-gradient(120deg, var(--fill), color-mix(in srgb, var(--fill) 35%, #141816)); }
+.cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+.profile[data-shape='squircle'] .avatar { border-radius: 34%; }
+.profile[data-shape='square'] .avatar { border-radius: 14px; }
+.profile[data-shape='hexagon'] .avatar { border-radius: 0; clip-path: polygon(25% 4%, 75% 4%, 100% 50%, 75% 96%, 25% 96%, 0 50%); }
+/* A frame drawn inside the shape, so it follows every outline, the hexagon included. */
+.profile[data-ring='accent'] .avatar { background: var(--fill); padding: 5px; }
+.profile[data-ring='rainbow'] .avatar { background: conic-gradient(#ff5c8a, #f5c73a, #8dc63f, #37d6c4, #5aa9ff, #b58cff, #ff5c8a); padding: 5px; }
+.profile[data-ring] .avatar img { border-radius: inherit; }
+.profile[data-ring='accent'] .avatar > span, .profile[data-ring='rainbow'] .avatar > span { display: grid; place-items: center; width: 100%; height: 100%; border-radius: inherit; background: var(--canvas); color: var(--text-primary); }
+.profile[data-shape='hexagon'] .avatar > :first-child { clip-path: polygon(25% 4%, 75% 4%, 100% 50%, 75% 96%, 25% 96%, 0 50%); }
+
+.profile[data-font='serif'] :is(.name, .about) { font-family: var(--font-serif); }
+.profile[data-font='mono'] :is(.name, .about) { font-family: var(--font-mono); }
+
+.profile[data-align='center'] .head { flex-direction: column; gap: 8px; text-align: center; }
+.profile[data-align='center'] .beside { width: 100%; padding-top: 0; }
+.profile[data-align='center'] .stats { display: flex; justify-content: center; max-width: none; margin: 0 auto; }
+.profile[data-align='center'] .stats div { flex: 0 1 96px; }
+.profile[data-align='center'] .about { justify-items: center; text-align: center; }
+.profile[data-align='center'] .links { justify-content: center; }
+
+.profile[data-grid='square'] .grid a { aspect-ratio: 1; }
+.profile[data-grid='two'] .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.profile[data-grid='original'] .grid { display: block; columns: 3; column-gap: 3px; }
+.profile[data-grid='original'] .grid li { break-inside: avoid; margin-bottom: 3px; }
+.profile[data-grid='original'] .grid a { aspect-ratio: auto; }
+.profile[data-grid='original'] .grid :is(canvas, img, video) { height: auto; }
+/* On a chosen background the soft buttons need an edge to stay visible. */
+.profile:not([data-background='app']) .action:not(.main) { box-shadow: inset 0 0 0 1px var(--card-border); }

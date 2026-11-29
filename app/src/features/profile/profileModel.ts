@@ -8,6 +8,8 @@
  * unexpected is dropped, never rendered) and write it back without losing keys they do not know.
  */
 
+import { DEFAULT_STYLE, isDefaultStyle, readStyle, type ProfileStyle } from './profileStyle';
+
 export interface PeerProfile {
   id: number;
   full_name: string;
@@ -35,6 +37,10 @@ export interface ProfileExtras {
   /** A small image as a data URL, or null for the initials badge. */
   avatar: string | null;
   links: ProfileLink[];
+  /** How the profile is decorated. */
+  style: ProfileStyle;
+  /** A wide picture across the top, as a data URL. */
+  cover: string | null;
 }
 
 /** Limits. The server enforces the same numbers. */
@@ -56,7 +62,7 @@ export const LIMITS = {
 export const SERVER_DEFAULT_NAME = 'Mahasiswa Belajar';
 export const DEFAULT_BANNER: BannerTone = 'bamboo';
 
-export const EMPTY_EXTRAS: ProfileExtras = { handle: '', headline: '', location: '', banner: DEFAULT_BANNER, avatar: null, links: [] };
+export const EMPTY_EXTRAS: ProfileExtras = { handle: '', headline: '', location: '', banner: DEFAULT_BANNER, avatar: null, links: [], style: DEFAULT_STYLE, cover: null };
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const str = (v: unknown, max: number): string => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -98,7 +104,8 @@ export function handleError(handle: string): 'short' | null {
 export function readExtras(contact: unknown): ProfileExtras {
   if (!isRecord(contact)) return { ...EMPTY_EXTRAS, links: [] };
   const banner = BANNER_TONES.find((t) => t === contact.banner) ?? DEFAULT_BANNER;
-  const avatar = typeof contact.avatar === 'string' && /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(contact.avatar) ? contact.avatar : null;
+  const picture = (v: unknown) => (typeof v === 'string' && /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(v) ? v : null);
+  const avatar = picture(contact.avatar);
   const links = (Array.isArray(contact.links) ? contact.links : [])
     .slice(0, LIMITS.links)
     .flatMap((l): ProfileLink[] => {
@@ -114,19 +121,23 @@ export function readExtras(contact: unknown): ProfileExtras {
     banner,
     avatar,
     links,
+    style: readStyle(contact.style),
+    cover: picture(contact.cover),
   };
 }
 
 /** The object to send back: keys this page does not manage are kept as they were; empty values are left out. */
 export function writeExtras(original: unknown, extras: ProfileExtras): Record<string, unknown> {
   const out: Record<string, unknown> = isRecord(original) ? { ...original } : {};
-  for (const key of ['handle', 'headline', 'location', 'avatar', 'links', 'banner']) delete out[key];
+  for (const key of ['handle', 'headline', 'location', 'avatar', 'links', 'banner', 'style', 'cover']) delete out[key];
   if (extras.handle) out.handle = extras.handle;
   if (extras.headline) out.headline = extras.headline;
   if (extras.location) out.location = extras.location;
   if (extras.banner !== DEFAULT_BANNER) out.banner = extras.banner;
   if (extras.avatar) out.avatar = extras.avatar;
   if (extras.links.length) out.links = extras.links.map((l) => ({ label: l.label, url: l.url }));
+  if (!isDefaultStyle(extras.style)) out.style = extras.style;
+  if (extras.cover) out.cover = extras.cover;
   return out;
 }
 

@@ -73,3 +73,39 @@ export async function imageFileToAvatar(file: File): Promise<string> {
     decoded.release();
   }
 }
+
+/** The server caps the whole profile record at 160 KB, and the photo may take 90 of them. */
+const MAX_COVER_CHARS = 55_000;
+
+/** A chosen picture as a 3:1 cover, centre-cropped and re-encoded until it fits. */
+export async function imageFileToCover(file: File): Promise<string> {
+  if (!file.type.startsWith('image/')) throw new Error(tr('Pilih berkas gambar (JPG, PNG, atau WebP).'));
+  if (file.size > MAX_FILE_BYTES) throw new Error(tr('Gambar terlalu besar. Pilih yang di bawah 12 MB.'));
+  let decoded;
+  try {
+    decoded = await decode(file);
+  } catch {
+    throw new Error(tr('Gambar ini tidak bisa dibuka. Coba berkas lain.'));
+  }
+  try {
+    const { source, width, height } = decoded;
+    const cropWidth = Math.min(width, height * 3);
+    const cropHeight = cropWidth / 3;
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    if (!ctx || !cropWidth) throw new Error(tr('Gambar ini tidak bisa diproses. Coba berkas lain.'));
+    for (const [edge, quality] of [[960, 0.78], [840, 0.7], [720, 0.62], [600, 0.55], [480, 0.5]] as const) {
+      canvas.width = Math.min(edge, Math.round(cropWidth));
+      canvas.height = Math.round(canvas.width / 3);
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(source, (width - cropWidth) / 2, (height - cropHeight) / 2, cropWidth, cropHeight, 0, 0, canvas.width, canvas.height);
+      for (const type of ['image/webp', 'image/jpeg']) {
+        const url = canvas.toDataURL(type, quality);
+        if (url.startsWith(`data:${type};base64,`) && url.length <= MAX_COVER_CHARS) return url;
+      }
+    }
+    throw new Error(tr('Gambar ini terlalu rumit untuk dikecilkan. Coba gambar lain.'));
+  } finally {
+    decoded.release();
+  }
+}

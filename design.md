@@ -8,6 +8,12 @@ profile; the v2 bottom bar stays with **Stuby Tutor** in the middle; holding a p
 slot. Until a community server exists the posts are labelled samples and the owner's uploads stay on the device. This is
 the one exception to "never sample data".
 
+## 2026-11-29: profiles can be decorated
+
+Owner asked that people customise their profile however they like. Free colour choice is kept safe by deriving every
+text, panel and border colour from the pick (`features/profile/profileStyle.ts`, tested for 4.5:1). Saved in
+`contact_info.style` and `.cover`, so it follows the account. Others cannot see it until a community server exists.
+
 ## 2026-11-29: motion on every device
 
 The owner asked for the animations on every device, and their own PC has Windows animations off. Settings now has

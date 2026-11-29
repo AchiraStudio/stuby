@@ -9,6 +9,8 @@ import { usePosts, useReactions } from '../community/store';
 import { Highlight, PostGrid, ProfileLayout } from '../social/ProfileLayout';
 import styles from '../social/Social.module.css';
 import { imageFileToAvatar } from './avatar';
+import { CustomizeSheet, type Look } from './CustomizeSheet';
+import { styleBackground } from './profileStyle';
 import { EditProfileDialog, type EditFocus } from './EditProfileDialog';
 import { FinishProfile } from './FinishProfile';
 import { checklist, initials, linkHost, personalFields, type ChecklistId } from './profileModel';
@@ -47,6 +49,22 @@ export function ProfileView() {
   const [photoBusy, setPhotoBusy] = useState(false);
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const photo = useRef<HTMLInputElement>(null);
+  /** What is being tried in the editor; null while it is closed. */
+  const [draft, setDraft] = useState<Look | null>(null);
+  const [saving, setSaving] = useState(false);
+  const look = draft?.style ?? extras.style;
+  const cover = draft ? draft.cover : extras.cover;
+
+  // The chosen background fills the whole page area, and is put back when you leave.
+  const background = styleBackground(look);
+  useEffect(() => {
+    const main = document.getElementById('view');
+    if (!main || !background) return;
+    main.style.background = background;
+    return () => {
+      main.style.background = '';
+    };
+  }, [background]);
 
   useEffect(() => {
     let alive = true;
@@ -87,6 +105,34 @@ export function ProfileView() {
     if (await copyText(text)) toast.success(t('Disalin. Orang lain belum bisa membuka profilmu.'));
     else toast.error(t('Tidak bisa menyalin tautan.'));
   };
+
+  const customize = () => {
+    setDraft({ style: extras.style, cover: extras.cover });
+    document.getElementById('view')?.scrollTo?.({ top: 0 });
+  };
+
+  const saveLook = async () => {
+    if (!draft || saving) return;
+    setSaving(true);
+    try {
+      await save({ extras: { ...extras, style: draft.style, cover: draft.cover } });
+      setDraft(null);
+      toast.success(t('Profilmu diperbarui'));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t('Gagal menyimpan profil.'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const shows = (id: string) => !(look.hidden as string[]).includes(id);
+  const stat = [
+    { id: 'stat:posts', value: mine.length, label: t('kiriman') },
+    { id: 'stat:followers', value: 0, label: t('pengikut') },
+    { id: 'stat:following', value: reactions.following.length, label: t('mengikuti') },
+    { id: 'stat:streak', value: stats.model?.streakCount ?? '–', label: t('hari beruntun') },
+    { id: 'stat:quizzes', value: stats.model?.attempts ?? '–', label: t('kuis selesai') },
+  ].filter((s) => shows(s.id));
 
   const onFinish = (id: ChecklistId) => {
     if (id === 'level') setTab('study');
@@ -143,11 +189,9 @@ export function ProfileView() {
             />
           </>
         }
-        stats={[
-          { value: mine.length, label: t('kiriman') },
-          { value: 0, label: t('pengikut') },
-          { value: reactions.following.length, label: t('mengikuti') },
-        ]}
+        look={look}
+        cover={cover}
+        stats={stat}
         about={
           <>
             {extras.handle && <p className={styles.handle}>@{extras.handle}</p>}
@@ -178,8 +222,11 @@ export function ProfileView() {
             <button type="button" className={styles.action} onClick={() => setEditFocus('name')} disabled={!canEdit}>
               {t('Edit profil')}
             </button>
-            <button type="button" className={styles.action} onClick={() => void share()}>
-              {t('Bagikan profil')}
+            <button type="button" className={`${styles.action} ${styles.main}`} onClick={customize} disabled={!canEdit}>
+              {t('Hias profil')}
+            </button>
+            <button type="button" className={`${styles.action} ${styles.narrow}`} onClick={() => void share()} aria-label={t('Bagikan profil')} title={t('Bagikan profil')}>
+              <Icon name="send" size={18} />
             </button>
             <Link to="/pengaturan" className={`${styles.action} ${styles.narrow}`} aria-label={t('Pengaturan')} title={t('Pengaturan')}>
               <Icon name="settings" size={18} />
@@ -188,15 +235,17 @@ export function ProfileView() {
         }
         highlights={
           <>
-            <Highlight label={t('Baru')} to="/materi" plain>
-              <Icon name="plus" size={28} />
-            </Highlight>
-            {stats.model && (
+            {shows('hl:new') && (
+              <Highlight label={t('Baru')} to="/materi" plain>
+                <Icon name="plus" size={28} />
+              </Highlight>
+            )}
+            {shows('hl:streak') && stats.model && (
               <Highlight label={t('hari beruntun')} to="/progres">
                 {stats.model.streakCount}
               </Highlight>
             )}
-            {subjects.map((s) => (
+            {shows('hl:subjects') && subjects.map((s) => (
               <Highlight key={s.id} label={s.name} to={`/materi/semua?s=${s.id}`}>
                 {initials(s.name)}
               </Highlight>
@@ -206,6 +255,7 @@ export function ProfileView() {
         tabs={TABS.map((x) => ({ ...x, label: t(x.label) }))}
         tab={tab}
         onTab={(id) => setTab(id as TabId)}
+        footer={canEdit && !draft ? <FinishProfile steps={steps} onPick={onFinish} /> : null}
       >
         {tab === 'posts' && (
           <PostGrid
@@ -233,7 +283,9 @@ export function ProfileView() {
         )}
       </ProfileLayout>
 
-      {canEdit && <FinishProfile steps={steps} onPick={onFinish} />}
+      {/* Room to scroll the profile above the editor. */}
+      {draft && <div aria-hidden="true" style={{ height: '56vh' }} />}
+      {draft && <CustomizeSheet value={draft} saving={saving} onChange={setDraft} onSave={() => void saveLook()} onClose={() => setDraft(null)} />}
 
       {profile && <EditProfileDialog open={editFocus !== null} onClose={() => setEditFocus(null)} profile={profile} extras={extras} focus={editFocus ?? 'name'} save={save} />}
     </>
