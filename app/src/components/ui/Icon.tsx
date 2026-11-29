@@ -81,9 +81,13 @@ export type IconName =
   | 'link'
   | 'camera'
   | 'map-pin'
-  | 'select-all';
+  | 'select-all'
+  | 'expand'
+  | 'shrink';
 
 const ICONS: Record<IconName, React.ReactNode> = {
+  expand: <path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3" />,
+  shrink: <path d="M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3" />,
   home: (
     <>
       <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />

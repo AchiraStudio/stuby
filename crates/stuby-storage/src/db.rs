@@ -320,6 +320,10 @@ impl Db {
         }
         match &self.pool {
             Pool::Sqlite(_) => {
+                // A new account's first screen asks for several things at once. Only one of those
+                // requests may create and migrate the user's database; the others wait for it.
+                static OPENING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+                let _opening = OPENING.lock().await;
                 if let Ok(guard) = self.local_users.lock()
                     && let Some(cached) = guard.get(&user_id)
                 {
@@ -558,5 +562,33 @@ impl Tx {
             Tx::Sqlite(t) => t.rollback().await?,
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod for_user_tests {
+    use super::Db;
+    use uuid::Uuid;
+
+    #[tokio::test]
+    async fn requests_that_arrive_together_can_all_open_a_new_users_database() {
+        let dir = std::env::temp_dir().join(format!("stuby-open-{}", Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        let db = Db::open_local(&dir.join("stuby.db"))
+            .await
+            .expect("owner db");
+        for _ in 0..5 {
+            let user = Uuid::new_v4();
+            let (a, b, c, d) = tokio::join!(
+                db.for_user(user),
+                db.for_user(user),
+                db.for_user(user),
+                db.for_user(user)
+            );
+            for result in [a, b, c, d] {
+                result.expect("every concurrent request opens the same database");
+            }
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

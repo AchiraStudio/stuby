@@ -8,6 +8,9 @@ Format penulisan mengikuti pedoman [Keep a Changelog](https://keepachangelog.com
 ## [Belum dirilis]
 
 ### Berubah
+- **Reels komunitas (pratinjau):** foto dan video dengan rasio apa pun ditampilkan utuh; komentar di lembar tinggi; nama membuka profil orangnya; kiriman sendiri tersimpan di perangkat saja. Kiriman contoh diberi label; belum ada server komunitas.
+- **Bilah ponsel:** tahan sebuah tab, pilih halaman, dan halaman itu mengambil tempat tab tersebut (tersimpan). Tombol tengah bernama **Stuby Tutor**.
+- **Perbaikan:** akun baru tidak lagi mendapat galat 500 saat pertama dibuka (database pengguna kini dibuat satu per satu); media pilihan sendiri diizinkan oleh kebijakan keamanan (`blob:`); pesan toast tidak lagi menutupi bilah bawah.
 - **Gerak di seluruh aplikasi** (`styles/motion.css`): tombol tertekan lalu memantul, ikon membesar saat disorot, riak saat diketuk, pil hijau meluncur di bilah bawah dan tab Materi, halaman masuk bergeser, daftar muncul berurutan, batang tumbuh. Semua gerak mati bila perangkat meminta gerak dikurangi.
 - **UI baru dari berkas desain `stuby-ui-home-v2`** (cabang `beta`). Bilah atas baru (cari, notifikasi, tema, profil) dan bilah bawah tetap: di desktop berisi Beranda, Materi, Komunitas, kolom tanya tutor AI, Peluang, Game, Lainnya; di ponsel lima tab dengan tutor AI menonjol di tengah. Bilah tidak lagi menghilang sendiri; menu tahan di ponsel tetap ada.
 - Beranda, Materi (rak buku; daftar lengkap pindah ke `/materi/semua`), Game (jalur konsep dari `concepts_list`), Peluang (linimasa dan tiket tenggat), Tutor AI, halaman Lainnya (`/lainnya`), masuk/daftar, Soal Lemah, Kartu Belajar, hasil kuis, Pengaturan, dan 404 mengikuti desain.

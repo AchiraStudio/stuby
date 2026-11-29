@@ -217,7 +217,7 @@ export function DashboardView() {
           <Starter
             icon="users"
             title={t('Komunitas')}
-            text={t('Komunitas belum dibuka di server ini.')}
+            text={t('Pratinjau reels komunitas berisi kiriman contoh. Fotomu sendiri hanya tersimpan di perangkat ini.')}
             to="/komunitas"
             action={t('Buka komunitas')}
           />
@@ -239,7 +239,7 @@ export function DashboardView() {
         </Link>
       </div>
       <p className={styles.communityText}>
-        {t('Komunitas belum dibuka. Tanya jawab dengan teman belajar akan tampil di sini setelah moderasinya berjalan di server.')}
+        {t('Pratinjau reels komunitas berisi kiriman contoh. Fotomu sendiri hanya tersimpan di perangkat ini.')}
       </p>
       <Link to="/bantuan" className={styles.fauxInput}>
         {t('Baca aturan keamanan komunitas')}

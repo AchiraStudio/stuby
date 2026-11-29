@@ -316,3 +316,13 @@
 @media (prefers-reduced-motion: reduce) {
   .item > svg, .item.active > svg { transform: none; transition: none; }
 }
+
+/* Holding a tab must not select text, open the system menu or scroll the page under the finger. */
+.compact .item { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.compact .long { font-size: 0.625rem; letter-spacing: -0.01em; }
+.twoLines { display: grid; justify-items: center; font-size: 0.625rem; line-height: 1.05; }
+@media (prefers-reduced-motion: no-preference) {
+  /* A slot that changes page swaps in with a little jump. */
+  .compact .label { animation: slotSwap 360ms var(--ease-spring); }
+}
+@keyframes slotSwap { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }

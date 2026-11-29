@@ -21,7 +21,8 @@ const GameSession = lazy(() => import('../features/games').then((m) => ({ defaul
 const OpportunitiesView = lazy(() => import('../features/opportunities').then((m) => ({ default: m.OpportunitiesView })));
 const ProfileView = lazy(() => import('../features/profile').then((m) => ({ default: m.ProfileView })));
 const SettingsView = lazy(() => import('../features/settings').then((m) => ({ default: m.SettingsView })));
-const CommunityView = lazy(() => import('../features/platform').then((m) => ({ default: m.CommunityView })));
+const CommunityView = lazy(() => import('../features/community').then((m) => ({ default: m.CommunityView })));
+const AuthorView = lazy(() => import('../features/community').then((m) => ({ default: m.AuthorView })));
 const MessagesView = lazy(() => import('../features/platform').then((m) => ({ default: m.MessagesView })));
 const NotificationsView = lazy(() => import('../features/platform').then((m) => ({ default: m.NotificationsView })));
 const AssistantView = lazy(() => import('../features/platform').then((m) => ({ default: m.AssistantView })));
@@ -73,6 +74,7 @@ export function AppRoutes() {
         {/* Jelajahi */}
         <Route path="peluang" element={<OpportunitiesView />} />
         <Route path="komunitas" element={<CommunityView />} />
+        <Route path="komunitas/u/:handle" element={<AuthorView />} />
 
         {/* Game & Tantangan */}
         <Route path="game" element={<GamesHub />} />

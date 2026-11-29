@@ -36,7 +36,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'Jelajahi',
     items: [
       { path: '/peluang', label: 'Beasiswa & Peluang', title: 'Peluang', icon: 'graduation', keywords: 'beasiswa kompetisi lomba' },
-      { path: '/komunitas', label: 'Komunitas', icon: 'users', soon: true, keywords: 'grup diskusi' },
+      { path: '/komunitas', label: 'Komunitas', icon: 'users', keywords: 'grup diskusi reels video' },
       { path: '/game', label: 'Game', icon: 'game', keywords: 'permainan peta konsep' },
     ],
   },
@@ -50,7 +50,7 @@ export const FOOTER_ENTRIES: NavEntry[] = [
 
 /** Contextual destinations reached from the top bar and the "Lainnya" sheet. */
 export const SECONDARY_ENTRIES: NavEntry[] = [
-  { path: '/asisten', label: 'Tutor AI', icon: 'message', soon: true },
+  { path: '/asisten', label: 'Stuby Tutor', icon: 'message', soon: true },
   { path: '/pesan', label: 'Pesan', icon: 'message', soon: true },
   { path: '/notifikasi', label: 'Notifikasi', icon: 'bell', soon: true },
   { path: '/bantuan', label: 'Bantuan & Keamanan', icon: 'help-circle', keywords: 'faq privasi aman' },
@@ -79,7 +79,7 @@ export interface BarItem {
 const HOME: BarItem = { path: '/', label: 'Beranda', icon: 'home' };
 const MATERIALS: BarItem = { path: '/materi', label: 'Materi', icon: 'folder' };
 const COMMUNITY: BarItem = { path: '/komunitas', label: 'Komunitas', icon: 'users' };
-const TUTOR: BarItem = { path: TUTOR_PATH, label: 'Tutor AI', icon: 'message' };
+const TUTOR: BarItem = { path: TUTOR_PATH, label: 'Stuby Tutor', icon: 'message' };
 const MORE: BarItem = { path: MORE_PATH, label: 'Lainnya', icon: 'menu' };
 
 export const DESKTOP_BAR_START: BarItem[] = [HOME, MATERIALS, COMMUNITY];
@@ -138,8 +138,21 @@ export const MOBILE_TAB_MENUS: Record<string, string[]> = {
   '/': ['/', '/notifikasi'],
   '/materi': ['/materi', '/kuis', '/soal-lemah', '/kartu', '/progres'],
   '/komunitas': ['/komunitas', '/pesan'],
-  [MORE_PATH]: ['/peluang', '/game', '/profil', '/pengaturan', '/bantuan'],
+  [MORE_PATH]: [MORE_PATH, '/peluang', '/game', '/profil', '/pengaturan', '/bantuan'],
 };
+
+/** Words short enough for a phone bar slot; the hold menu keeps the full names. */
+export const SHORT_LABELS: Record<string, string> = {
+  '/soal-lemah': 'Lemah',
+  '/kartu': 'Kartu',
+  '/peluang': 'Peluang',
+  '/bantuan': 'Bantuan',
+};
+
+/** An entry for any page a hold menu can list, "Lainnya" included. */
+export function menuEntry(path: string): NavEntry | undefined {
+  return path === MORE_PATH ? { path: MORE_PATH, label: 'Lainnya', icon: 'menu' } : entryForPath(path);
+}
 
 export function entryForPath(path: string): NavEntry | undefined {
   return ALL_ENTRIES.find((e) => e.path === path);

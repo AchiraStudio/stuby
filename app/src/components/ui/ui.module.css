@@ -604,7 +604,8 @@
    -------------------------------------------------------------------------- */
 .toastViewport {
   position: fixed;
-  bottom: 24px;
+  /* Above the bottom bar, not on it. */
+  bottom: calc(var(--dock-height) + var(--dock-gap) * 2);
   right: 24px;
   z-index: 9999;
   display: flex;
@@ -624,6 +625,12 @@
     max-width: none;
     bottom: calc(var(--mobilenav-height) + env(safe-area-inset-bottom, 0px) + 8px);
   }
+}
+
+/* A full-screen feed has its buttons along the bottom, so messages come from the top there. */
+:global(body:has([data-immersive])) .toastViewport {
+  top: calc(64px + env(safe-area-inset-top, 0px));
+  bottom: auto;
 }
 
 .toast {

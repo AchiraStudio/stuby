@@ -1,5 +1,13 @@
 # Stuby: current design direction
 
+## 2026-11-29: community reels and the phone bar
+
+Owner's decisions: community posts work like short-video feeds and keep any aspect ratio (shown whole over a blurred
+copy, never cropped unless it nearly matches the screen); comments take most of the screen; a name opens that person's
+profile; the v2 bottom bar stays with **Stuby Tutor** in the middle; holding a phone tab swaps another page into that
+slot. Until a community server exists the posts are labelled samples and the owner's uploads stay on the device. This is
+the one exception to "never sample data".
+
 ## 2026-11-29: motion
 
 The owner asked for smooth, satisfying motion on everything interactive; this raises the old MOTION dial. One vocabulary,

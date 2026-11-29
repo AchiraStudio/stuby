@@ -9,13 +9,15 @@ import {
   DESKTOP_BAR_START,
   MOBILE_TAB_MENUS,
   PHONE_BAR,
+  SHORT_LABELS,
   TUTOR_PATH,
-  entryForPath,
+  menuEntry,
   isBarItemActive,
   isRouteActive,
   type BarItem,
   type NavEntry,
 } from './navigation';
+import { useNavSlots } from './navSlots';
 import styles from './Dock.module.css';
 
 /** How long a press must last to count as a hold, and how far a finger may drift while it does. */
@@ -58,11 +60,12 @@ export function Dock() {
   const compact = useMediaQuery('(max-width: 768px)');
 
   const [question, setQuestion] = useState('');
+  const slots = useNavSlots(location.pathname);
   const [menu, setMenu] = useState<OpenMenu | null>(null);
   const [hot, setHot] = useState<string | null>(null);
   const [hint, setHint] = useState(false);
 
-  const glider = useGlider<HTMLElement>(`${location.pathname}|${compact}|${t('Beranda')}`);
+  const glider = useGlider<HTMLElement>(`${location.pathname}|${compact}|${t('Beranda')}|${compact ? PHONE_BAR.map((i) => slots.shown(i.path)).join() : ''}`);
   const hotRef = useRef<string | null>(null);
   const holdTimer = useRef(0);
   const exitTimer = useRef(0);
@@ -170,6 +173,7 @@ export function Dock() {
       sliding.current = false;
       const target = hotRef.current;
       if (commit && target) {
+        slots.pick(key, target);
         closeMenu();
         navigate(target);
       }
@@ -224,7 +228,7 @@ export function Dock() {
   };
 
   const menuEntries: NavEntry[] = menu
-    ? (MOBILE_TAB_MENUS[menu.key] ?? []).map((p) => entryForPath(p)).filter((e): e is NavEntry => Boolean(e))
+    ? (MOBILE_TAB_MENUS[menu.key] ?? []).map((p) => menuEntry(p)).filter((e): e is NavEntry => Boolean(e))
     : [];
 
   const viewport = typeof window === 'undefined' ? 390 : window.innerWidth;
@@ -246,20 +250,38 @@ export function Dock() {
     const active = isBarItemActive(location.pathname, entry.path, compact);
     const raised = compact && entry.path === TUTOR_PATH;
     const holds = compact && MOBILE_TAB_MENUS[entry.path] !== undefined;
+    // On a phone a slot may stand for another page of its group (picked from the hold menu).
+    const target = holds ? slots.shown(entry.path) : entry.path;
+    const swapped = target !== entry.path ? menuEntry(target) : undefined;
+    const label = swapped ? (SHORT_LABELS[target] ?? swapped.label) : entry.label;
+    const text = t(label);
     return (
       <Link
         key={entry.path}
-        to={entry.path}
+        to={target}
         ref={(n) => {
           triggers.current[entry.path] = n;
         }}
         aria-current={active ? 'page' : undefined}
+        aria-label={raised ? t(entry.label) : undefined}
+        data-slot={compact ? entry.path : undefined}
         data-no-glide={raised || undefined}
+        // A dragged link cancels the pointer, which would break sliding from the tab into its menu.
+        draggable={false}
         className={`${styles.item} ${raised ? styles.raised : ''} ${active ? styles.active : ''}`}
         {...(holds ? holdHandlers(entry.path, entry.label) : {})}
       >
-        <Icon name={entry.icon} size={24} />
-        <span className={styles.label}>{t(entry.label)}</span>
+        <Icon name={swapped?.icon ?? entry.icon} size={24} />
+        {raised ? (
+          <span className={styles.twoLines} aria-hidden="true">
+            <span>Stuby</span>
+            <span>Tutor</span>
+          </span>
+        ) : (
+          <span key={target} className={`${styles.label} ${text.length > 10 ? styles.long : ''}`}>
+            {text}
+          </span>
+        )}
       </Link>
     );
   };
@@ -301,7 +323,10 @@ export function Dock() {
                   className={`${styles.holdItem} ${current ? styles.holdItemCurrent : ''} ${hot === e.path ? styles.holdItemHot : ''}`}
                   // Items build upward: the one nearest the bar appears first.
                   style={{ '--d': `${(menuEntries.length - 1 - i) * 36 + 40}ms` } as React.CSSProperties}
-                  onClick={() => closeMenu()}
+                  onClick={() => {
+                    slots.pick(menu.key, e.path);
+                    closeMenu();
+                  }}
                 >
                   <span className={styles.holdIcon}>
                     <Icon name={e.icon} size={18} />

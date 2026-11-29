@@ -39,6 +39,7 @@
   [aria-checked='true'] > svg { animation: motion-pop 460ms var(--ease-spring); }
 
   .page-enter { animation: motion-page 320ms var(--ease-out) backwards; }
+  .page-enter:has([data-immersive]) { animation: none; }
 
   [data-stagger] > * { animation: motion-rise 460ms var(--ease-out) backwards; }
   [data-stagger] > :nth-child(2) { animation-delay: 50ms; }

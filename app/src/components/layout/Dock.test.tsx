@@ -201,6 +201,40 @@ describe('Dock on a phone', () => {
     expect(document.activeElement).toBe(beranda);
   });
 
+  it('picking a page from a hold menu gives it the slot, and it is remembered', () => {
+    renderDock('/');
+    const slot = () => document.querySelector('[data-slot="/materi"]') as HTMLAnchorElement;
+    holdFor(slot());
+    fireEvent.pointerUp(slot());
+    fireEvent.click(screen.getByRole('menuitem', { name: /kartu belajar/i }));
+    expect(slot().getAttribute('href')).toBe('/kartu');
+    expect(slot().textContent).toBe('Kartu');
+    cleanup();
+
+    renderDock('/');
+    expect(slot().getAttribute('href')).toBe('/kartu');
+    // The original page is still in the menu, so the slot can be given back.
+    holdFor(slot());
+    fireEvent.pointerUp(slot());
+    fireEvent.click(screen.getByRole('menuitem', { name: /^materi$/i }));
+    expect(slot().textContent).toBe('Materi');
+  });
+
+  it('a slot shows the page of its group you are on, however you got there', () => {
+    renderDock('/progres');
+    const slot = document.querySelector('[data-slot="/materi"]') as HTMLAnchorElement;
+    expect(slot.getAttribute('href')).toBe('/progres');
+    expect(slot.getAttribute('aria-current')).toBe('page');
+  });
+
+  it('keeps Stuby Tutor in the middle, with no hold menu', () => {
+    renderDock('/');
+    const tutor = screen.getByRole('link', { name: 'Stuby Tutor' });
+    holdFor(tutor);
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(tutor.getAttribute('href')).toBe(TUTOR_PATH);
+  });
+
   it('"Lainnya": a tap opens its page', () => {
     renderDock('/');
     fireEvent.click(screen.getByRole('link', { name: /lainnya/i }));

@@ -3,9 +3,10 @@ import type { MessageRow } from './messages';
 /** The redesigned shell and the six main areas (design file stuby-ui-home-v2). */
 export const PAGES_6: readonly MessageRow[] = [
   // ---- Bottom bar and More page -------------------------------------------------------------
-  ['Tanya tutor AI', 'Ask the AI tutor', 'Preguntar al tutor de IA', '问 AI 导师'],
+  ['Tanya tutor AI', 'Ask Stuby Tutor', 'Preguntar a Stuby Tutor', '问 Stuby Tutor'],
   ['Pertanyaan untuk tutor AI', 'Question for the AI tutor', 'Pregunta para el tutor de IA', '向 AI 导师提问'],
-  ['Tutor AI', 'AI tutor', 'Tutor de IA', 'AI 导师'],
+  ['Tutor AI', 'Stuby Tutor', 'Stuby Tutor', 'Stuby Tutor'],
+  ['Stuby Tutor', 'Stuby Tutor', 'Stuby Tutor', 'Stuby Tutor'],
   ['Tantangan dari materimu', 'Challenges from your material', 'Retos de tu material', '来自你资料的挑战'],
   ['Mode latihan dan ujian', 'Practice and exam mode', 'Modo práctica y examen', '练习与考试模式'],
   ['Ulangi yang pernah salah', 'Redo what you got wrong', 'Repite lo que fallaste', '重做做错的题'],
@@ -18,7 +19,7 @@ export const PAGES_6: readonly MessageRow[] = [
   ['Data dan pelaporan', 'Data and reporting', 'Datos y denuncias', '数据与举报'],
   ['Ketik pertanyaanmu', 'Type your question', 'Escribe tu pregunta', '输入你的问题'],
   ['Tanya soal materimu', 'Ask about your materials', 'Pregunta sobre tus materiales', '问问你的资料'],
-  ['Tanya tutor AI-mu apa saja', 'Ask your AI tutor anything', 'Pregunta lo que sea a tu tutor de IA', '向 AI 导师提任何问题'],
+  ['Tanya tutor AI-mu apa saja', 'Ask Stuby Tutor anything', 'Pregunta lo que sea a Stuby Tutor', '向 Stuby Tutor 提任何问题'],
   ['Untuk diulang', 'To redo', 'Por repetir', '待重做'],
   ['Dekmu', 'Your deck', 'Tu mazo', '你的卡组'],
   ['Rencanakan.', 'Plan it.', 'Planifícalo.', '先计划。'],

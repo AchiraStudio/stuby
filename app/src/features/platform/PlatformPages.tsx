@@ -58,26 +58,6 @@ function NotOpen({
   );
 }
 
-export function CommunityView() {
-  return (
-    <NotOpen
-      title={tr('Komunitas')}
-      subtitle={tr('Belajar bersama orang yang sedang membahas halaman yang sama.')}
-      heading={tr('Komunitas belum dibuka')}
-      text={tr('Komunitas melibatkan pengguna lain, jadi baru boleh dibuka setelah keamanan dan moderasinya benar-benar berjalan di server. Tidak ada kiriman contoh yang ditampilkan di sini.')}
-      action={{ to: '/bantuan', label: tr('Baca pusat bantuan & keamanan'), icon: 'shield' }}
-      requirements={[
-        tr('Layanan postingan, komentar, reaksi, ikuti, dan feed dengan paginasi (kursor)'),
-        tr('Otorisasi sisi server untuk profil, postingan, grup, dan berkas: aturan visibilitas ditegakkan server'),
-        tr('Pelaporan, pemblokiran, antrean moderasi, eskalasi, dan banding yang dijalankan secara operasional'),
-        tr('Batas laju, pencegahan spam, dan idempotensi untuk aksi sosial'),
-        tr('Perlindungan khusus akun anak dan remaja: batasan pesan, konten, dan persetujuan wali sesuai hukum wilayah peluncuran'),
-        tr('Unggah media tervalidasi (tipe, tanda tangan berkas, ukuran, durasi) dengan akses berizin'),
-      ]}
-    />
-  );
-}
-
 export function MessagesView() {
   return (
     <NotOpen

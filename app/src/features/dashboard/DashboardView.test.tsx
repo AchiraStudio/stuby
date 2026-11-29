@@ -96,11 +96,11 @@ describe('DashboardView Component', () => {
     expect(await screen.findByRole('button', { name: 'Ulangi 4 kartu' })).toBeTruthy();
   });
 
-  it('says plainly that the community is not open instead of showing sample posts', async () => {
+  it('says plainly that the community is a preview with sample posts', async () => {
     mockRpc.setResponse('dashboard', defaultDashboardFixture);
     renderWithProviders(<DashboardView />);
 
-    expect(await screen.findByText(/Komunitas belum dibuka/)).toBeTruthy();
+    expect(await screen.findByText(/Pratinjau reels komunitas berisi kiriman contoh/)).toBeTruthy();
   });
 
   it('never shows lifetime study time as "today" when the server sent no today block', async () => {
