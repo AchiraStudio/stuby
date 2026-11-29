@@ -41,6 +41,7 @@ describe('Community reels preview', () => {
     fireEvent.click(within(firstPost()).getByRole('link', { name: /Dina/ }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Dina' })).toBeTruthy();
     expect(screen.getByText(/orang ini tidak nyata/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Ikuti' })).toBeTruthy();
   });
 
   it('likes once, and remembers it', () => {

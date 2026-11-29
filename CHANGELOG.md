@@ -8,6 +8,7 @@ Format penulisan mengikuti pedoman [Keep a Changelog](https://keepachangelog.com
 ## [Belum dirilis]
 
 ### Berubah
+- **Profil bergaya Instagram:** foto, angka, bio, tombol, sorotan (mata pelajaranmu), lalu tab Kiriman, Video, Tersimpan, dan Belajar. Profil orang lain memakai susunan yang sama. Jenjang belajar kini berupa menu turun di semua perangkat. Pengikut tetap 0 sampai ada server komunitas.
 - **Reels komunitas (pratinjau):** foto dan video dengan rasio apa pun ditampilkan utuh; komentar di lembar tinggi; nama membuka profil orangnya; kiriman sendiri tersimpan di perangkat saja. Kiriman contoh diberi label; belum ada server komunitas.
 - **Bilah ponsel:** tahan sebuah tab, pilih halaman, dan halaman itu mengambil tempat tab tersebut (tersimpan). Tombol tengah bernama **Stuby Tutor**.
 - **Perbaikan:** akun baru tidak lagi mendapat galat 500 saat pertama dibuka (database pengguna kini dibuat satu per satu); media pilihan sendiri diizinkan oleh kebijakan keamanan (`blob:`); pesan toast tidak lagi menutupi bilah bawah.

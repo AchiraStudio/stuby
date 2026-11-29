@@ -1,29 +1,37 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router';
 import { ErrorState, Icon, Skeleton, useToast, type IconName } from '../../components/ui';
+import { copyText } from '../../services/files';
+import { rpcCall } from '../../services/api/rpc';
 import { useEnvironment } from '../../services/environment/EnvironmentContext';
 import { useI18n } from '../../services/i18n';
+import { usePosts, useReactions } from '../community/store';
+import { Highlight, PostGrid, ProfileLayout } from '../social/ProfileLayout';
+import styles from '../social/Social.module.css';
 import { imageFileToAvatar } from './avatar';
 import { EditProfileDialog, type EditFocus } from './EditProfileDialog';
 import { FinishProfile } from './FinishProfile';
-import { checklist, personalFields, type ChecklistId } from './profileModel';
-import { ProfileHero } from './ProfileHero';
+import { checklist, initials, linkHost, personalFields, type ChecklistId } from './profileModel';
 import { AboutTab, ActivityTab, LearningTab, PrivacyTab } from './tabs';
 import { useProfile, useProfileStats } from './useProfile';
-import styles from './Profile.module.css';
 
-type TabId = 'activity' | 'about' | 'learning' | 'privacy';
+type TabId = 'posts' | 'videos' | 'saved' | 'study';
 const TABS: { id: TabId; label: string; icon: IconName }[] = [
-  { id: 'activity', label: 'Aktivitas', icon: 'activity' },
-  { id: 'about', label: 'Tentang', icon: 'user' },
-  { id: 'learning', label: 'Jenjang', icon: 'graduation' },
-  { id: 'privacy', label: 'Privasi', icon: 'shield' },
+  { id: 'posts', label: 'Kiriman', icon: 'grid' },
+  { id: 'videos', label: 'Video', icon: 'play' },
+  { id: 'saved', label: 'Tersimpan', icon: 'bookmark' },
+  { id: 'study', label: 'Belajar', icon: 'graduation' },
 ];
 
+interface Subject {
+  id: number;
+  name: string;
+}
+
 /**
- * Profile: a social-style page (cover, photo, name and handle, stats, bio, links) with the study
- * activity, details, learning level and privacy notes under it. Everything shown is the person's own
- * data from the profile API and the `dashboard` answer; there are no follower counts, because the
- * server has no follow feature, and none are invented.
+ * Your profile, laid out like a social app with learning in it: your posts, saved posts and study
+ * record, and your subjects as highlights. Every number is yours. Nobody can follow anyone until
+ * there is a community server, so followers read zero rather than a made-up count.
  */
 export function ProfileView() {
   const { t } = useI18n();
@@ -31,16 +39,32 @@ export function ProfileView() {
   const { environment, info } = useEnvironment();
   const { profile, extras, loading, error, reload, save } = useProfile();
   const stats = useProfileStats();
+  const { posts } = usePosts();
+  const { reactions } = useReactions();
 
-  const [tab, setTab] = useState<TabId>('activity');
+  const [tab, setTab] = useState<TabId>('posts');
   const [editFocus, setEditFocus] = useState<EditFocus | null>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
-  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const [subjects, setSubjects] = useState<Subject[]>([]);
+  const photo = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    let alive = true;
+    rpcCall<{ subjects?: Subject[] }>('list_subjects')
+      .then((r) => alive && setSubjects(Array.isArray(r?.subjects) ? r.subjects : []))
+      .catch(() => undefined); // highlights are extra; the profile works without them
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const own = useMemo(() => personalFields(profile), [profile]);
   const displayName = own.name || t('Pelajar');
   const steps = useMemo(() => checklist(profile, extras, environment !== null), [profile, extras, environment]);
   const canEdit = profile !== null;
+  const mine = posts.filter((p) => p.author === 'you');
+  const saved = posts.filter((p) => reactions.saved.includes(p.id));
+  const bio = (profile?.bio ?? '').trim();
 
   const changePhoto = useCallback(
     async (file: File) => {
@@ -58,31 +82,21 @@ export function ProfileView() {
     [extras, save, toast, t],
   );
 
-  const onFinish = (id: ChecklistId) => {
-    if (id === 'level') {
-      setTab('learning');
-      tabRefs.current[2]?.focus();
-    } else setEditFocus(id);
+  const share = async () => {
+    const text = extras.handle ? `Stuby @${extras.handle}` : `Stuby · ${displayName}`;
+    if (await copyText(text)) toast.success(t('Disalin. Orang lain belum bisa membuka profilmu.'));
+    else toast.error(t('Tidak bisa menyalin tautan.'));
   };
 
-  const onTabKey = (e: React.KeyboardEvent) => {
-    const i = tabRefs.current.findIndex((el) => el === document.activeElement);
-    if (i < 0) return;
-    let n = -1;
-    if (e.key === 'ArrowRight') n = (i + 1) % TABS.length;
-    else if (e.key === 'ArrowLeft') n = (i - 1 + TABS.length) % TABS.length;
-    else if (e.key === 'Home') n = 0;
-    else if (e.key === 'End') n = TABS.length - 1;
-    if (n < 0) return;
-    e.preventDefault();
-    setTab(TABS[n]!.id);
-    tabRefs.current[n]?.focus();
+  const onFinish = (id: ChecklistId) => {
+    if (id === 'level') setTab('study');
+    else setEditFocus(id);
   };
 
   if (loading && !profile) {
     return (
-      <div className={styles.page} aria-busy="true" aria-label={t('Memuat profil')}>
-        <Skeleton height="176px" borderRadius="24px" />
+      <div className={styles.profile} aria-busy="true" aria-label={t('Memuat profil')}>
+        <Skeleton height="120px" borderRadius="24px" />
         <Skeleton width="60%" height="40px" />
         <Skeleton height="72px" borderRadius="16px" />
         <Skeleton height="200px" borderRadius="16px" />
@@ -90,10 +104,10 @@ export function ProfileView() {
     );
   }
 
-  const activeIndex = TABS.findIndex((x) => x.id === tab);
+  const photoLabel = extras.avatar ? t('Ganti foto profil') : t('Tambah foto profil');
 
   return (
-    <div className={styles.page}>
+    <>
       {error && !profile && (
         <ErrorState
           title={error.auth ? t('Profil belum bisa dimuat') : t('Gagal memuat profil')}
@@ -102,54 +116,126 @@ export function ProfileView() {
         />
       )}
 
-      <ProfileHero
-        profile={profile}
-        extras={extras}
-        displayName={displayName}
-        field={[own.major, own.year].filter(Boolean).join(' · ')}
-        level={info ? t(info.short) : null}
-        stats={{ model: stats.model, loading: stats.loading }}
-        canEdit={canEdit}
-        photoBusy={photoBusy}
-        onEdit={() => setEditFocus('name')}
-        onPhoto={(f) => void changePhoto(f)}
-      />
+      <ProfileLayout
+        name={displayName}
+        avatar={
+          <>
+            <button type="button" className={styles.note} onClick={() => setEditFocus('name')} disabled={!canEdit}>
+              {extras.headline || t('Catatan…')}
+            </button>
+            <button type="button" className={styles.avatar} onClick={() => photo.current?.click()} disabled={!canEdit || photoBusy} aria-label={photoLabel} title={photoLabel}>
+              {extras.avatar ? <img src={extras.avatar} alt="" draggable={false} /> : <span aria-hidden="true">{initials(displayName)}</span>}
+            </button>
+            <span className={styles.camera} aria-hidden="true">
+              <Icon name={photoBusy ? 'refresh' : 'plus'} size={14} />
+            </span>
+            <input
+              ref={photo}
+              type="file"
+              accept="image/*"
+              hidden
+              tabIndex={-1}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = ''; // picking the same file again must fire a change
+                if (file) void changePhoto(file);
+              }}
+            />
+          </>
+        }
+        stats={[
+          { value: mine.length, label: t('kiriman') },
+          { value: 0, label: t('pengikut') },
+          { value: reactions.following.length, label: t('mengikuti') },
+        ]}
+        about={
+          <>
+            {extras.handle && <p className={styles.handle}>@{extras.handle}</p>}
+            {bio && <p>{bio}</p>}
+            {(own.major || info) && <p className={styles.handle}>{[own.major, info ? t(info.short) : null, extras.location].filter(Boolean).join(' · ')}</p>}
+            {extras.links.length > 0 && (
+              <ul className={styles.links} aria-label={t('Tautan')}>
+                {extras.links.map((l) => (
+                  <li key={l.url}>
+                    <a href={l.url} target="_blank" rel="noopener noreferrer nofollow ugc" title={linkHost(l.url)}>
+                      <Icon name="link" size={14} />
+                      {l.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {canEdit && extras.links.length === 0 && (
+              <button type="button" className={styles.chip} onClick={() => setEditFocus('links')}>
+                <Icon name="plus" size={16} />
+                {t('Tambah tautan')}
+              </button>
+            )}
+          </>
+        }
+        actions={
+          <>
+            <button type="button" className={styles.action} onClick={() => setEditFocus('name')} disabled={!canEdit}>
+              {t('Edit profil')}
+            </button>
+            <button type="button" className={styles.action} onClick={() => void share()}>
+              {t('Bagikan profil')}
+            </button>
+            <Link to="/pengaturan" className={`${styles.action} ${styles.narrow}`} aria-label={t('Pengaturan')} title={t('Pengaturan')}>
+              <Icon name="settings" size={18} />
+            </Link>
+          </>
+        }
+        highlights={
+          <>
+            <Highlight label={t('Baru')} to="/materi" plain>
+              <Icon name="plus" size={28} />
+            </Highlight>
+            {stats.model && (
+              <Highlight label={t('hari beruntun')} to="/progres">
+                {stats.model.streakCount}
+              </Highlight>
+            )}
+            {subjects.map((s) => (
+              <Highlight key={s.id} label={s.name} to={`/materi/semua?s=${s.id}`}>
+                {initials(s.name)}
+              </Highlight>
+            ))}
+          </>
+        }
+        tabs={TABS.map((x) => ({ ...x, label: t(x.label) }))}
+        tab={tab}
+        onTab={(id) => setTab(id as TabId)}
+      >
+        {tab === 'posts' && (
+          <PostGrid
+            posts={mine}
+            empty={
+              <>
+                <h2>{t('Bagikan foto atau video pertamamu')}</h2>
+                <p>{t('Untuk sekarang kirimanmu hanya tersimpan di perangkat ini.')}</p>
+                <Link to="/komunitas" className={`${styles.action} ${styles.main}`}>
+                  {t('Unggah')}
+                </Link>
+              </>
+            }
+          />
+        )}
+        {tab === 'videos' && <PostGrid posts={mine.filter((p) => p.video)} empty={<p>{t('Belum ada video.')}</p>} />}
+        {tab === 'saved' && <PostGrid posts={saved} empty={<p>{t('Kiriman yang kamu simpan muncul di sini. Hanya kamu yang melihatnya.')}</p>} />}
+        {tab === 'study' && (
+          <div className={styles.study}>
+            <LearningTab />
+            <ActivityTab stats={stats} />
+            <AboutTab profile={profile} level={info ? t(info.short) : null} field={own.major} year={own.year} onEdit={() => setEditFocus('name')} />
+            <PrivacyTab />
+          </div>
+        )}
+      </ProfileLayout>
 
       {canEdit && <FinishProfile steps={steps} onPick={onFinish} />}
 
-      <div className={styles.tabsBar}>
-        <div className={styles.tabs} role="tablist" aria-label={t('Bagian profil')} onKeyDown={onTabKey} style={{ '--i': activeIndex } as React.CSSProperties}>
-          {TABS.map((x, i) => (
-            <button
-              key={x.id}
-              ref={(el) => {
-                tabRefs.current[i] = el;
-              }}
-              type="button"
-              role="tab"
-              id={`ptab-${x.id}`}
-              aria-controls="ppanel"
-              aria-selected={tab === x.id}
-              tabIndex={tab === x.id ? 0 : -1}
-              className={styles.tab}
-              onClick={() => setTab(x.id)}
-            >
-              <Icon name={x.icon} size={18} />
-              <span>{t(x.label)}</span>
-            </button>
-          ))}
-          <span className={styles.tabInk} aria-hidden="true" />
-        </div>
-      </div>
-
-      <div key={tab} id="ppanel" role="tabpanel" aria-labelledby={`ptab-${tab}`} className={styles.panel}>
-        {tab === 'activity' && <ActivityTab stats={stats} />}
-        {tab === 'about' && <AboutTab profile={profile} level={info ? t(info.short) : null} field={own.major} year={own.year} onEdit={() => setEditFocus('name')} />}
-        {tab === 'learning' && <LearningTab />}
-        {tab === 'privacy' && <PrivacyTab />}
-      </div>
-
       {profile && <EditProfileDialog open={editFocus !== null} onClose={() => setEditFocus(null)} profile={profile} extras={extras} focus={editFocus ?? 'name'} save={save} />}
-    </div>
+    </>
   );
 }

@@ -1,27 +1,22 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { Icon } from '../../components/ui';
+import { Icon, useToast } from '../../components/ui';
 import kit from '../../components/ui/kit.module.css';
-import { SplitHero } from '../../components/ui/SplitHero';
+import { copyText } from '../../services/files';
 import { useI18n } from '../../services/i18n';
-import { POSTER_T, SAMPLE_POSTS, authorByHandle, drawScene, type Post } from './samples';
+import { PostGrid, ProfileLayout } from '../social/ProfileLayout';
+import social from '../social/Social.module.css';
+import { SAMPLE_POSTS, authorByHandle } from './samples';
 import { useReactions } from './store';
 import styles from './Reels.module.css';
 
-/** A post's still picture, at its own shape. */
-function Thumb({ post }: { post: Post }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    drawScene(ref.current, post, POSTER_T);
-  }, [post]);
-  return <canvas ref={ref} width={post.width} height={post.height} />;
-}
-
-/** Someone's profile, reached by tapping their name in the feed. */
+/** Someone's profile, reached by tapping their name in the feed. Same layout as your own. */
 export function AuthorView() {
   const { handle = '' } = useParams<{ handle: string }>();
   const { t } = useI18n();
+  const toast = useToast();
   const { reactions, toggle } = useReactions();
+  const [tab, setTab] = useState('posts');
   const author = authorByHandle(handle);
 
   if (!author) {
@@ -39,59 +34,53 @@ export function AuthorView() {
   const following = reactions.following.includes(author.handle);
   const likes = posts.reduce((sum, p) => sum + p.likes + (reactions.liked.includes(p.id) ? 1 : 0), 0);
 
+  const share = async () => {
+    if (await copyText(`Stuby @${author.handle}`)) toast.success(t('Tautan disalin'));
+    else toast.error(t('Tidak bisa menyalin tautan.'));
+  };
+
   return (
     <div className={styles.author}>
       <Link to="/komunitas" className={styles.backLink}>
         <Icon name="arrow-left" size={18} />
         {t('Komunitas')}
       </Link>
-      <SplitHero
-        main={
+      <ProfileLayout
+        name={author.name}
+        avatar={
+          <span className={social.avatar} aria-hidden="true">
+            {author.name.slice(0, 2).toUpperCase()}
+          </span>
+        }
+        stats={[
+          { value: posts.length, label: t('kiriman') },
+          { value: likes, label: t('suka') },
+        ]}
+        about={
           <>
-            <span className={styles.bigAvatar}>{author.name.slice(0, 2).toUpperCase()}</span>
-            <h1 className={kit.splitBig}>{author.name}</h1>
-            <p className={kit.inkMuted}>
+            <p className={social.handle}>
               @{author.handle} · {author.field}
             </p>
             <p>{author.bio}</p>
-            <div className={kit.splitActions}>
-              <button
-                type="button"
-                className={`${kit.btn} ${kit.onInk} ${following ? '' : kit.primary}`}
-                aria-pressed={following}
-                onClick={() => toggle('following', author.handle)}
-              >
-                {following ? t('Mengikuti') : t('Ikuti')}
-              </button>
-            </div>
+            <p className={social.handle}>{t('Profil contoh. Belum ada server komunitas, jadi orang ini tidak nyata.')}</p>
           </>
         }
-        side={
+        actions={
           <>
-            <dl className={kit.figures}>
-              <div>
-                <dt>{t('Kiriman')}</dt>
-                <dd>{posts.length}</dd>
-              </div>
-              <div>
-                <dt>{t('Suka')}</dt>
-                <dd>{likes}</dd>
-              </div>
-            </dl>
-            <p className={kit.muted}>{t('Profil contoh. Belum ada server komunitas, jadi orang ini tidak nyata.')}</p>
+            <button type="button" className={`${social.action} ${following ? '' : social.main}`} aria-pressed={following} onClick={() => toggle('following', author.handle)}>
+              {following ? t('Mengikuti') : t('Ikuti')}
+            </button>
+            <button type="button" className={social.action} onClick={() => void share()}>
+              {t('Bagikan profil')}
+            </button>
           </>
         }
-      />
-      <ul className={styles.grid} data-stagger>
-        {posts.map((p) => (
-          <li key={p.id}>
-            <Link to={`/komunitas?post=${p.id}`} aria-label={p.caption}>
-              <Thumb post={p} />
-              <span>{p.tag}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+        tabs={[{ id: 'posts', label: t('Kiriman'), icon: 'grid' }]}
+        tab={tab}
+        onTab={setTab}
+      >
+        <PostGrid posts={posts} empty={<p>{t('Belum ada kiriman.')}</p>} />
+      </ProfileLayout>
     </div>
   );
 }

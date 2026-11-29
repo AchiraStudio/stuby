@@ -2,7 +2,6 @@ import React from 'react';
 import { Button, Dropdown, ErrorState, Icon, Skeleton, SurfaceCard } from '../../components/ui';
 import { useI18n } from '../../services/i18n';
 import { ENVIRONMENTS, useEnvironment, type EducationEnvironment } from '../../services/environment/EnvironmentContext';
-import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { ActivityHeatmap } from './ActivityHeatmap';
 import { fmtDur } from '../dashboard/utils';
 import type { useProfileStats } from './useProfile';
@@ -110,7 +109,6 @@ export function AboutTab({ profile, level, field, year, onEdit }: { profile: Pee
 export function LearningTab() {
   const { t } = useI18n();
   const { environment, setEnvironment, info } = useEnvironment();
-  const compact = useMediaQuery('(max-width: 768px)');
   const chosen = ENVIRONMENTS.find((env) => env.id === environment);
 
   return (
@@ -119,42 +117,21 @@ export function LearningTab() {
       <p className={styles.cardDesc}>
         {t('Pilih jenjang yang paling sesuai. Kamu bisa mengubahnya kapan saja, dan itu tidak menghapus materi, riwayat belajar, atau lencana.')}
       </p>
-      {compact ? (
-        <>
-          <Dropdown
-            aria-label={t('Lingkungan belajar')}
-            placeholder={t('Pilih jenjang')}
-            value={environment ?? ''}
-            onChange={(v) => setEnvironment(v as EducationEnvironment)}
-            options={ENVIRONMENTS.map((env) => ({ value: env.id, label: t(env.label), icon: 'graduation' as const }))}
-          />
-          {chosen && (
-            <div className={styles.envSummary}>
-              <p className={styles.envDesc}>{t(chosen.description)}</p>
-              <ul className={styles.envTunes}>
-                {chosen.tunes.map((x) => (
-                  <li key={x}>{t(x)}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </>
-      ) : (
-        <div role="radiogroup" aria-label={t('Lingkungan belajar')} className={styles.envGrid}>
-          {ENVIRONMENTS.map((env) => (
-            <button key={env.id} type="button" role="radio" aria-checked={environment === env.id} className={styles.env} onClick={() => setEnvironment(env.id as EducationEnvironment)}>
-              <span className={styles.envHead}>
-                {t(env.label)}
-                {environment === env.id && <Icon name="check-circle" size={18} />}
-              </span>
-              <span className={styles.envDesc}>{t(env.description)}</span>
-              <ul className={styles.envTunes}>
-                {env.tunes.map((x) => (
-                  <li key={x}>{t(x)}</li>
-                ))}
-              </ul>
-            </button>
-          ))}
+      <Dropdown
+        aria-label={t('Lingkungan belajar')}
+        placeholder={t('Pilih jenjang')}
+        value={environment ?? ''}
+        onChange={(v) => setEnvironment(v as EducationEnvironment)}
+        options={ENVIRONMENTS.map((env) => ({ value: env.id, label: t(env.label), icon: 'graduation' as const }))}
+      />
+      {chosen && (
+        <div className={styles.envSummary}>
+          <p className={styles.envDesc}>{t(chosen.description)}</p>
+          <ul className={styles.envTunes}>
+            {chosen.tunes.map((x) => (
+              <li key={x}>{t(x)}</li>
+            ))}
+          </ul>
         </div>
       )}
       <div className={styles.note} role="note">
