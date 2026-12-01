@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { cleanup, screen } from '@testing-library/react';
 import { mockRpc, renderWithProviders } from '../../test/e2e/harness';
 import { dropCache } from '../../services/api/rpc';
 import { GamesHub } from './GamesHub';
@@ -36,43 +36,24 @@ describe('GamesHub', () => {
     mockRpc.uninstall();
   });
 
-  it('renders real hub data: level, modes, missions and card due count', async () => {
+  it('renders real hub data: level, the three games, missions and card due count', async () => {
     renderWithProviders(<GamesHub />, { route: '/game' });
     expect(await screen.findByRole('heading', { level: 1, name: 'Game' })).toBeTruthy();
-    expect(screen.getByText('Ajari Aku')).toBeTruthy();
-    expect(screen.getByText('Ujian Boss')).toBeTruthy();
+    for (const title of ['Bamboo Drop', 'Daily Word', 'Block Study']) {
+      expect(screen.getByRole('link', { name: new RegExp(title) })).toBeTruthy();
+    }
     expect(screen.getByText('Selesaikan 1 permainan')).toBeTruthy();
     expect(screen.getByText('140 XP')).toBeTruthy();
-    // Boss mode states plainly that it has no hints.
-    expect(screen.getByText(/tanpa petunjuk/)).toBeTruthy();
-  });
-
-  it('starting a game with no AI layer shows the server message honestly, once, and never opens a fake session', async () => {
-    mockRpc.setError('play_turn', { status: 400, code: 'rpc_error', message: 'Layanan AI belum dikonfigurasi di server ini.' });
-    renderWithProviders(<GamesHub />, { route: '/game' });
-
-    fireEvent.click(await screen.findByText('Ajari Aku'));
-    const start = await screen.findByRole('button', { name: 'Mulai' });
-    fireEvent.click(start);
-    fireEvent.click(start); // rapid double click
-
-    expect(await screen.findByText('Game belum bisa dimulai')).toBeTruthy();
-    expect(screen.getByText('Layanan AI belum dikonfigurasi di server ini.')).toBeTruthy();
-    await waitFor(() => expect(mockRpc.getCalls('play_turn')).toHaveLength(1));
-    expect(mockRpc.getLastCall('play_turn')?.payload).toMatchObject({
-      op: 'start',
-      game: 'ajari',
-      scope_kind: 'all',
-      options: { jumlah_giliran: 6, tingkat: 'sedang' },
-    });
-    expect(typeof (mockRpc.getLastCall('play_turn')?.payload as { client_key: string }).client_key).toBe('string');
+    // The games say plainly that their content is a demo.
+    expect(screen.getByText(/belum tersambung/)).toBeTruthy();
   });
 
   it('prompts to upload material when no document is ready', async () => {
     mockRpc.setResponse('play_hub', { ...hub, documents: [] });
     renderWithProviders(<GamesHub />, { route: '/game' });
     expect(await screen.findByRole('heading', { name: 'Belum ada materi siap' })).toBeTruthy();
-    expect(screen.queryByText('Ajari Aku')).toBeNull();
+    // The demo pack needs no upload, so the games stay available.
+    expect(screen.getByRole('link', { name: /Bamboo Drop/ })).toBeTruthy();
   });
 
   it('says that daily challenges, tournaments and leaderboards are not available instead of faking them', async () => {

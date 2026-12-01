@@ -1,51 +1,25 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import {
   Button,
-  Dialog,
   EmptyState,
   ErrorState,
   Icon,
-  Input,
   Select,
   Skeleton,
   StatusBadge,
   SurfaceCard,
   useToast,
-  type IconName,
 } from '../../components/ui';
-import { errorMessage, isUnavailableMessage, useRpcQuery } from '../../hooks/useRpcQuery';
+import { errorMessage, useRpcQuery } from '../../hooks/useRpcQuery';
 import { dropCache, rpcCall } from '../../services/api/rpc';
 import kit from '../../components/ui/kit.module.css';
-import { parseScope, type ConceptRow, type GameHub, type GameMode } from './types';
+import { parseScope, type ConceptRow, type GameHub } from './types';
+import { ARCADE } from './arcade/games';
 import styles from './Games.module.css';
 import { tr } from '../../services/i18n';
 
-const MODE_ICON: Record<string, IconName> = {
-  ajari: 'message',
-  detektif: 'search',
-  petualangan: 'compass',
-  kasus: 'lightbulb',
-  kilat: 'zap',
-  boss: 'trophy',
-};
-
-const MODE_TIPS: Record<string, string> = {
-  ajari: 'Jelaskan dengan kata-katamu sendiri. Murid AI akan bertanya kritis, lalu menilai penjelasanmu dengan rubrik.',
-  detektif: 'Cari 1–2 kalimat keliru di dalam penjelasan yang tampak meyakinkan. Koreksi opsional dinilai AI.',
-  petualangan: 'Cerita bercabang dengan 3 nyawa. Tiap rintangan adalah tantangan dari materimu.',
-  kasus: 'Pilih tindakan untuk skenario dunia nyata, lalu jelaskan alasanmu.',
-  kilat: 'Soal cepat, satu tangan. Cocok untuk 5–10 menit.',
-  boss: 'Ujian lintas topik tanpa petunjuk dan tanpa umpan balik sampai selesai, ditutup rapor.',
-};
-
 const SCOPE_KEY = 'stuby-play-scope';
-
-function newClientKey(): string {
-  return typeof crypto !== 'undefined' && 'randomUUID' in crypto
-    ? crypto.randomUUID()
-    : `k-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-}
 
 function readScope(): string {
   try {
@@ -58,7 +32,6 @@ function readScope(): string {
 export function GamesHub() {
   const { data, loading, error, reload } = useRpcQuery<GameHub>('play_hub');
   const [scope, setScope] = useState<string>(readScope);
-  const [picked, setPicked] = useState<GameMode | null>(null);
 
   const scopeOptions = useMemo(() => {
     const opts = [{ value: 'all', label: tr('Semua materi') }];
@@ -83,8 +56,8 @@ export function GamesHub() {
     return (
       <div className={styles.page} aria-busy="true" aria-label={tr('Memuat game')}>
         <Skeleton height="300px" borderRadius="24px" />
-        <div className={styles.modes}>
-          {[0, 1, 2, 3, 4, 5].map((i) => (
+        <div className={styles.arcade}>
+          {[0, 1, 2].map((i) => (
             <Skeleton key={i} height="170px" borderRadius="20px" />
           ))}
         </div>
@@ -96,7 +69,6 @@ export function GamesHub() {
   const noDocs = data.documents.length === 0;
   const { profile } = data;
   const xpPct = profile.next > profile.level_start ? ((profile.xp - profile.level_start) / (profile.next - profile.level_start)) * 100 : 0;
-  const firstMode = data.modes[0] ?? null;
 
   return (
     <div className={styles.page}>
@@ -162,46 +134,42 @@ export function GamesHub() {
             </ul>
           )}
 
-          {!noDocs && firstMode && !data.active && (
-            <button type="button" className={`${kit.btn} ${kit.onInk} ${kit.primary} ${kit.block}`} onClick={() => setPicked(firstMode)}>
+          {!data.active && (
+            <Link to="/game/arcade/bamboo" className={`${kit.btn} ${kit.onInk} ${kit.primary} ${kit.block}`}>
               <Icon name="play" size={18} />
               {tr('Main sekarang')}
-            </button>
+            </Link>
           )}
         </section>
       </div>
 
-      {!noDocs && (
-        <>
-          <section aria-labelledby="scope-h" className={styles.scopeRow}>
-            <h2 id="scope-h" className={kit.cardTitle}>
-              {tr('Atau pilih mode')}
-            </h2>
-            <div className={styles.scopeSelect}>
-              <Select label={tr('Cakupan materi')} value={effectiveScope} onChange={(e) => onScope(e.target.value)} options={scopeOptions} />
-            </div>
-          </section>
-
-          <div className={styles.modes} data-stagger>
-            {data.modes.map((m) => (
-              <button key={m.key} type="button" className={styles.modeCard} onClick={() => setPicked(m)} data-mode={m.key}>
-                <Icon name={MODE_ICON[m.key] ?? 'game'} size={36} />
-                <span className={styles.modeTitle}>{m.title}</span>
-                <span className={styles.modeDesc}>{m.desc}</span>
-                <span className={styles.modeMeta}>
-                  {m.hints ? tr('{n} giliran · ada petunjuk', { n: m.turns.default }) : tr('{n} giliran · tanpa petunjuk', { n: m.turns.default })}
-                </span>
-              </button>
-            ))}
+      <section aria-labelledby="arcade-h" className={styles.scopeRow}>
+        <div>
+          <h2 id="arcade-h" className={kit.cardTitle}>
+            {tr('Tiga game belajar')}
+          </h2>
+          <p className={styles.muted}>{tr('Prototipe yang bisa dimainkan, isinya contoh. Isi buatan AI dari materimu belum tersambung.')}</p>
+        </div>
+        {!noDocs && (
+          <div className={styles.scopeSelect}>
+            <Select label={tr('Cakupan materi')} value={effectiveScope} onChange={(e) => onScope(e.target.value)} options={scopeOptions} />
           </div>
-        </>
-      )}
+        )}
+      </section>
+
+      <div className={styles.arcade} data-stagger>
+        {ARCADE.map((g) => (
+          <Link key={g.key} to={`/game/arcade/${g.key}`} className={styles.modeCard}>
+            <Icon name={g.icon} size={36} />
+            <span className={styles.modeTitle}>{g.title}</span>
+            <span className={styles.modeDesc}>{tr(g.desc)}</span>
+          </Link>
+        ))}
+      </div>
 
       <p className={kit.muted}>
         {tr('Tantangan harian, turnamen, dan papan peringkat membutuhkan layanan sosial serta penilaian di server, jadi belum tersedia.')}
       </p>
-
-      <StartDialog mode={picked} scope={effectiveScope} onClose={() => setPicked(null)} />
     </div>
   );
 }
@@ -314,120 +282,3 @@ function ActiveRunCard({ run, onChanged }: { run: NonNullable<GameHub['active']>
   );
 }
 
-function StartDialog({ mode, scope, onClose }: { mode: GameMode | null; scope: string; onClose: () => void }) {
-  const navigate = useNavigate();
-  const [turns, setTurns] = useState('');
-  const [level, setLevel] = useState('sedang');
-  const [theme, setTheme] = useState('fantasi');
-  const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<{ text: string; unavailable: boolean } | null>(null);
-  // One key per dialog opening: a double-click or retry reuses it, so the server can de-duplicate.
-  const clientKey = useRef(newClientKey());
-  const modeKey = mode?.key;
-
-  useEffect(() => {
-    if (!mode) return;
-    clientKey.current = newClientKey();
-    setTurns(String(mode.turns.default));
-    setFailure(null);
-    // Reset only when a different mode is opened.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [modeKey]);
-
-  const start = async () => {
-    if (!mode || busy) return;
-    const n = Math.max(mode.turns.min, Math.min(mode.turns.max, Number(turns) || mode.turns.default));
-    setBusy(true);
-    setFailure(null);
-    try {
-      const res = await rpcCall<{ run: { id: number } }>(
-        'play_turn',
-        {
-          op: 'start',
-          game: mode.key,
-          ...parseScope(scope),
-          options: { jumlah_giliran: n, tingkat: level, ...(mode.key === 'petualangan' ? { tema: theme } : {}) },
-          client_key: clientKey.current,
-        },
-        { timeoutMs: 180_000 },
-      );
-      dropCache();
-      onClose();
-      navigate(`/game/main/${res.run.id}`);
-    } catch (err) {
-      const text = errorMessage(err, tr('Gagal memulai game.'));
-      setFailure({ text, unavailable: isUnavailableMessage(text) });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <Dialog
-      open={mode !== null}
-      onClose={onClose}
-      title={mode?.title ?? ''}
-      description={mode ? tr(MODE_TIPS[mode.key] ?? mode.desc) : undefined}
-      size="sm"
-      dismissible={!busy}
-      footer={
-        <>
-          <Button variant="ghost" onClick={onClose} disabled={busy}>
-            {tr('Batal')}
-          </Button>
-          <Button icon="play" loading={busy} onClick={start}>
-            {tr('Mulai')}
-          </Button>
-        </>
-      }
-    >
-      {mode && (
-        <div className={styles.startForm}>
-          <Input
-            label={`Jumlah giliran (${mode.turns.min}–${mode.turns.max})`}
-            type="number"
-            min={mode.turns.min}
-            max={mode.turns.max}
-            inputMode="numeric"
-            value={turns}
-            onChange={(e) => setTurns(e.target.value)}
-            data-autofocus
-          />
-          <Select
-            label={tr('Tingkat')}
-            value={level}
-            onChange={(e) => setLevel(e.target.value)}
-            options={[
-              { value: 'mudah', label: 'Mudah' },
-              { value: 'sedang', label: 'Sedang' },
-              { value: 'sulit', label: 'Sulit' },
-            ]}
-          />
-          {mode.key === 'petualangan' && (
-            <Select
-              label={tr('Tema cerita')}
-              value={theme}
-              onChange={(e) => setTheme(e.target.value)}
-              options={[
-                { value: 'fantasi', label: 'Fantasi' },
-                { value: 'detektif', label: 'Detektif' },
-                { value: 'scifi', label: 'Sains fiksi' },
-                { value: 'kantor', label: 'Kantor' },
-              ]}
-            />
-          )}
-          {!mode.hints && <p className={styles.muted}>{tr('Mode ini tanpa petunjuk dan tanpa umpan balik sampai selesai.')}</p>}
-          {failure && (
-            <div className={failure.unavailable ? styles.alertInfo : styles.alertError} role="alert">
-              <Icon name={failure.unavailable ? 'info' : 'alert-circle'} size={18} />
-              <div>
-                <strong>{failure.unavailable ? tr('Game belum bisa dimulai') : tr('Gagal memulai game')}</strong>
-                <p>{failure.text}</p>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-    </Dialog>
-  );
-}

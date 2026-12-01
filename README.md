@@ -22,6 +22,8 @@ Stuby is a personal learning platform. Upload a PDF, slide deck, document or ima
 
 ## Core functionality
 
+> This table describes the full design. Not all of it works in the current Rust build: file upload, AI notes, mind maps, chat and quiz generation are not wired yet. What works today is listed in [`docs/FEATURES.md`](docs/FEATURES.md); what comes next is in [`docs/SEMIFINAL_PLAN.md`](docs/SEMIFINAL_PLAN.md).
+
 | Area | What you get |
 |---|---|
 | **Library** | Upload PDF, DOCX, PPTX, images, TXT and MD (up to 40 MB). Group by subject. A background pipeline extracts text, reads image-only pages with a vision model and chunks long documents; failed chunks retry without redoing the rest. |
@@ -31,7 +33,7 @@ Stuby is a personal learning platform. Upload a PDF, slide deck, document or ima
 | **Quizzes** | Multiple choice, true/false and short answer, spread evenly across the material. Practice mode (instant feedback) and exam mode (timer, survives reload). Short answers are graded locally first, with AI only for uncertain cases. |
 | **Weak questions** | Anything you last got wrong is queued for review. |
 | **Flashcards** | SM-2 spaced repetition built from concepts and games, with Anki-compatible TSV export. |
-| **Games** | Six AI-guided modes (teach-back, spot-the-error, branching adventure, real-world case, rapid-fire, boss exam). The server is the referee: answer keys never reach the browser before judging and AI output is treated as untrusted. |
+| **Games** | Three games built as fixed templates: Bamboo Drop, Daily Word and Block Study. AI only writes their content (a small JSON pack). Playable prototypes with a demo pack today; subject to change, and more are coming. |
 | **Mastery** | Per-concept score updated from evidence of different kinds; a concept counts as mastered only with enough, varied proof. |
 | **Progress** | Daily streak with freezes, 20-week activity map, weekly goal, scores per quiz and topic, study time. |
 | **Opportunities** | Scholarships and competitions matched to your learning environment, with saved deadlines. |
@@ -167,9 +169,18 @@ The repository also keeps the original Python/Node implementation (repository ro
 
 - Community, direct messages, notifications and the cross-material AI assistant are visible as "coming soon"; they have no backend yet.
 - One owner per server instance. The desktop app is single-user, single-machine.
-- Generating notes, quizzes and games needs a reachable AI gateway. Already-generated material, flashcards and progress keep working without one.
+- Generating notes, quizzes and game content will need a reachable AI gateway (not wired yet). Already-generated material, flashcards and progress keep working without one.
 - Legacy `.doc` and `.ppt` files are not supported (re-save as `.docx` / `.pptx`).
 - iOS is not built yet.
+
+## AI assistance
+
+| Tool | Used for |
+|---|---|
+| Claude (Anthropic), through Claude Code | Assisted the team with application code and structure, the game prototypes, the semifinal video and proposal editing. |
+| Whisper speech-to-text (open model, run locally) | Word timings used to sync the semifinal video to the team’s own recorded narration. |
+| ChatGPT (OpenAI) | Initial logo concept and early framework ideation. |
+| Google Gemini | English phrasing of the proposal. |
 
 ## Documentation
 

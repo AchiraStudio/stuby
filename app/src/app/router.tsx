@@ -16,6 +16,7 @@ const WeakQuestionsView = lazy(() => import('../features/quizzes').then((m) => (
 const FlashcardsView = lazy(() => import('../features/flashcards').then((m) => ({ default: m.FlashcardsView })));
 const ProgressView = lazy(() => import('../features/progress').then((m) => ({ default: m.ProgressView })));
 const GamesHub = lazy(() => import('../features/games').then((m) => ({ default: m.GamesHub })));
+const ArcadeView = lazy(() => import('../features/games').then((m) => ({ default: m.ArcadeView })));
 const ConceptMap = lazy(() => import('../features/games').then((m) => ({ default: m.ConceptMap })));
 const GameSession = lazy(() => import('../features/games').then((m) => ({ default: m.GameSession })));
 const OpportunitiesView = lazy(() => import('../features/opportunities').then((m) => ({ default: m.OpportunitiesView })));
@@ -79,6 +80,7 @@ export function AppRoutes() {
         {/* Game & Tantangan */}
         <Route path="game" element={<GamesHub />} />
         <Route path="game/peta" element={<ConceptMap />} />
+        <Route path="game/arcade/:game" element={<ArcadeView />} />
         <Route path="game/main/:runId" element={<GameSession />} />
         <Route path="game/run" element={<GameSession />} />
 
